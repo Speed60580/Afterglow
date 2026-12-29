@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05031a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>:root{color-scheme:dark}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>window.AFTERGLOW_CLOUD=true</script>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+</head>
+<body>
+<title>Afterglow</title>
+<meta name="claude:search" content="Garde-robe virtuelle : on importe des images de vêtements, devant et dos, elles sont centrées au même format. On classe par type, met des favoris, compose, modifie et partage des tenues en image avec des fonds d'ambiance, prépare le prompt Gemini et importe ou exporte ses données sur une grille sombre.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Source+Sans+3:wght@400;700&display=swap">
+<style>
+/* Sombre uniquement : grille de cartes, visuel centré, nom, détails, catégorie */
+:root{color-scheme:dark;--bg:#141414;--card:#1c1c1c;--line:#2d2d2d;--fg:#f2f2f2;--mute:#9d9d9d;--pill:#fff;--ink:#111}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 "Source Sans 3",system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1,h2{font-family:Oswald,sans-serif;margin:0;font-size:28px}h2{font-size:19px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.between{justify-content:space-between}
+button,.btn,select,input[type=text],input[type=search]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-width:0;max-width:100%}
+button,.btn,select{cursor:pointer;font-weight:700}
+.primary,button[aria-pressed="true"]{background:var(--pill);color:var(--ink);border-color:var(--pill)}
+:focus-visible,.btn:focus-within{outline:2px solid #fff;outline-offset:2px}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+#q{width:100%;box-sizing:border-box;padding:14px 20px}
+p{margin:0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.item.sel{border-color:var(--pill)}
+.item .pic{background:radial-gradient(closest-side,#3a3a3a,transparent);border:0;border-radius:8px;padding:0;aspect-ratio:1}
+img.p{width:100%;height:100%;object-fit:contain;display:block;border-radius:10px}
+.item{position:relative}.heart{position:absolute;top:8px;right:8px;width:38px;height:38px;padding:0;font-size:20px;line-height:1;z-index:1}.heart[aria-pressed="true"]{background:var(--card);color:#ff5277;border-color:#ff5277}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px}.thumbs img{width:90px;height:90px;object-fit:contain;border-radius:8px}
+.item b{overflow-wrap:anywhere}.item small{color:var(--mute)}
+.item .foot{border-top:1px solid var(--line);padding-top:8px;margin-top:auto;justify-content:space-between}
+.item .mini{font-size:13px;padding:3px 9px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.two>*{min-width:0}
+canvas{max-width:100%;border-radius:12px;background:#222;align-self:start}
+#out{width:min(360px,100%);align-self:center}
+label.f{display:flex;gap:8px;align-items:center}label.f input[type=range]{flex:1;min-width:0}
+#look{display:flex;flex-direction:column;align-items:center}#look img{filter:drop-shadow(0 0 14px #555);width:min(200px,60%);aspect-ratio:1;margin-block:-14px}
+/* Palette néon : rose, cyan, violet, pêche sur bleu nuit */
+:root{--bg:#05031a;--card:#120c2e;--line:#3a2266;--fg:#f6f0ff;--mute:#b3a6d1;--pill:#ff5ca8;--ink:#14031f;--cyan:#00f0ff;--purple:#bc6cff;--peach:#ffb86b}
+body{background:linear-gradient(180deg,#05031a 40%,#2a0f48) fixed var(--bg);min-height:100vh}
+h1{color:var(--pill);text-shadow:0 0 14px #ff5ca899}h2{color:var(--cyan)}
+#count{color:var(--peach);border:1px solid var(--peach);border-radius:999px;padding:3px 12px;font-weight:700;font-variant-numeric:tabular-nums}
+#tabs button[aria-pressed="true"],#genres button[aria-pressed="true"]{background:var(--cyan);border-color:var(--cyan)}
+#filters button[aria-pressed="true"]{background:var(--purple);border-color:var(--purple)}
+button:hover,.btn:hover{border-color:var(--purple)}
+:focus-visible,.btn:focus-within{outline-color:var(--cyan)}
+.item.sel{border-color:var(--cyan);box-shadow:0 0 14px #00f0ff66}
+.item .pic{background:radial-gradient(closest-side,#4a3575,transparent)}
+.item small{color:var(--mute)}
+.heart[aria-pressed="true"]{color:var(--pill);border-color:var(--pill)}
+.heart svg,.fav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;vertical-align:middle}
+.heart[aria-pressed="true"] svg,.fav[aria-pressed="true"] svg{fill:currentColor}
+.fav svg{width:16px;height:16px;margin-right:6px}
+#filters,#genres{flex-wrap:nowrap;overflow-x:auto;min-width:0;padding:3px;scrollbar-width:none}
+#filters::-webkit-scrollbar,#genres::-webkit-scrollbar{display:none}
+#filters>*,#genres>*{flex:none;white-space:nowrap}
+#menu{position:relative}#menu summary{list-style:none}#menu summary::-webkit-details-marker{display:none}
+#menu>div{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;white-space:nowrap;text-align:center}
+input[type=number],input[type=date]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-width:0;max-width:100%}
+#price{width:120px}
+textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px;width:100%;box-sizing:border-box;resize:vertical}
+#fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}#fields label{display:flex;flex-direction:column;gap:4px;color:var(--mute);min-width:0}#fields input{width:100%;box-sizing:border-box}
+.item .pic{cursor:zoom-in}
+#stage{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--card);display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+#stage #look{max-height:42vh;overflow:auto;min-height:90px;justify-content:safe center}
+#stage #look .layer{display:flex;justify-content:center;width:100%;flex:none}
+#stage #look img{width:110px;height:110px;margin:-6px 0;min-width:0}
+#picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:8px}
+#picker button{padding:4px;border-radius:12px;aspect-ratio:1;background:var(--card)}
+#picker button[aria-pressed="true"]{border:2px solid var(--cyan);box-shadow:0 0 12px #00f0ff66}
+#pickCats{flex-wrap:nowrap;overflow-x:auto}#pickCats>*{flex:none}
+dialog #editor{border:0;padding:0}
+.item .add{position:absolute;top:8px;left:8px;width:38px;height:38px;padding:0;font-size:22px;line-height:1;z-index:1}
+.item .add[aria-pressed="true"]{background:var(--cyan);border-color:var(--cyan);color:var(--ink)}
+#dock{display:flex;flex-direction:column}
+/* Fiche : bandeau en bas sur téléphone, colonne à droite sur grand écran ; la liste reste parcourable */
+#viewer{position:fixed;z-index:8;left:0;right:0;bottom:0;height:52vh;box-sizing:border-box;margin:0;gap:8px;overflow-y:auto;overscroll-behavior:contain;border-radius:18px 18px 0 0;border:0;border-top:1px solid var(--purple);box-shadow:0 -8px 30px #0009;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column}
+#viewer>*{flex:none}#viewer .big{flex:1 1 0;min-height:110px;width:100%;object-fit:contain;touch-action:pan-y}
+#viewer>.row{flex-wrap:nowrap;overflow-x:auto}#viewer>.row>*{flex:none}
+#viewer button{padding:6px 12px}#viewer .heart{width:38px;height:38px;padding:0}
+#viewer .nav{display:flex;gap:6px}
+#viewer.editing{height:85vh}
+#viewer #editor{border:0;padding:0}
+.item.sel{outline:2px solid var(--cyan);box-shadow:0 0 16px #00f0ff55}
+@media (max-width:899px){body.viewing main{padding-bottom:56vh}body.viewing #bar{display:none}.item{scroll-margin-bottom:54vh}}
+@media (min-width:900px){#viewer,#viewer.editing{left:auto;top:0;height:auto;width:400px;border-radius:0;border-top:0;border-left:1px solid var(--purple);padding-top:calc(14px + env(safe-area-inset-top,0px))}body.viewing main,body.viewing #bar{margin-right:400px}body.viewing #bar{margin-right:0;right:400px}}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--purple);padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px;align-items:center}
+#barThumbs{display:flex;gap:6px;overflow-x:auto;max-width:100%}#barThumbs button{flex:none;width:46px;height:46px;padding:2px;border-radius:10px}
+#barName{width:150px}
+/* Lumières d'ambiance */
+#lights{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#lights i{position:absolute;top:-20%;width:3px;height:140%;left:18%;border-radius:3px;background:linear-gradient(transparent,var(--c,#ff5ca8),transparent);box-shadow:0 0 24px 6px var(--c,#ff5ca8);opacity:.14;transform:rotate(24deg);animation:drift 18s ease-in-out infinite alternate}
+#lights i:nth-child(2){--c:#00f0ff;left:55%;animation-duration:24s;animation-delay:-9s}
+#lights i:nth-child(3){--c:#bc6cff;left:82%;animation-duration:30s;animation-delay:-17s}
+@keyframes drift{from{transform:translateX(-14vw) rotate(24deg);opacity:.06}to{transform:translateX(14vw) rotate(24deg);opacity:.2}}
+#neon{height:2px;flex:none;border-radius:2px;background:linear-gradient(90deg,transparent,#ff5ca8,#bc6cff,#00f0ff,#ffb86b,transparent) 0 0/200% 100%;animation:glide 12s linear infinite}
+@keyframes glide{to{background-position:-200% 0}}
+/* Éclat du favori */
+.burst{position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;width:0;height:0;pointer-events:none;z-index:20}
+.burst svg{position:absolute;left:-18px;top:-18px;width:36px;height:36px;fill:#ff5ca8;filter:drop-shadow(0 0 10px #ff5ca8);animation:pop .7s ease-out forwards}
+.burst b{position:absolute;left:-22px;top:-22px;width:40px;height:40px;border:2px solid #ff5ca8;border-radius:50%;animation:ring .5s ease-out forwards}
+.burst i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;animation:spark .65s ease-out forwards}
+@keyframes pop{0%{transform:scale(.3)}35%{transform:scale(1.35)}55%{transform:scale(.95)}100%{transform:translateY(-26px) scale(1);opacity:0}}
+@keyframes ring{from{transform:scale(.3);opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes spark{from{transform:rotate(var(--a)) translateY(-10px)}to{transform:rotate(var(--a)) translateY(-38px) scale(.2);opacity:0}}
+@media (prefers-reduced-motion:reduce){#lights i,#neon{animation:none}.burst{display:none}}
+#total{color:var(--cyan);border:1px solid var(--cyan);border-radius:999px;padding:3px 12px;font-weight:700;font-variant-numeric:tabular-nums}
+.price{color:var(--peach);font-weight:700;font-variant-numeric:tabular-nums}
+#grid.looks{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));align-items:start}
+.looks .thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.looks .thumbs img{width:100%;height:auto;aspect-ratio:1}
+#stage #look .torso{display:flex;justify-content:center;width:100%;flex:none;flex-wrap:wrap}
+#stage #look img{width:100px;height:100px}
+@media (min-width:900px){#cabine:not([hidden]){display:grid;grid-template-columns:380px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:16px;align-items:start}#stage{grid-column:1;grid-row:1/4;position:static;border-bottom:0}#cq,#pickCats,#picker{grid-column:2}#picker{max-height:460px;overflow:auto;padding:2px}#stage #look{max-height:460px}}
+.badge{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--r);color:var(--r);border-radius:999px;padding:1px 8px}
+.r1{--r:#b3a6d1}.r2{--r:#00f0ff}.r3{--r:#bc6cff}.r4{--r:#ffb86b}
+.item.r2,.item.r3,.item.r4{border-color:var(--r)}.item.r4{box-shadow:0 0 14px #ffb86b55}
+#fields input[readonly],#m_notes[readonly]{background:transparent;border-color:transparent;padding-left:0;font-weight:700}
+header{display:flex;flex-direction:column;gap:2px}.brand{flex-wrap:nowrap}.brand .row{flex-wrap:nowrap;gap:10px}.brand h1{margin:0;font-size:30px;line-height:1.1}
+#stats{display:flex;flex-wrap:wrap;column-gap:8px;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+#count{color:var(--mute);border:0;padding:0;font-weight:600}#total{color:var(--peach);border:0;padding:0;font-weight:700}#total::before{content:"·";color:var(--mute);margin-right:8px}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:999px}
+#tabs button{border:0;background:transparent;padding:7px 2px;font-size:14px;white-space:nowrap}
+#tabs button[aria-pressed="true"]{background:var(--cyan);color:var(--ink);font-weight:700}
+.fab{position:fixed;z-index:7;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:6px;padding:12px 18px;font-weight:700;box-shadow:0 6px 24px #000a,0 0 18px #ff5ca866;cursor:pointer}
+.fab span{font-size:22px;line-height:1}.fab em{font-style:normal}
+main{padding-bottom:96px}body.hasbar .fab{bottom:160px}
+@media (max-width:899px){body.viewing .fab{display:none}}@media (min-width:900px){body.viewing .fab{right:416px}}
+@media (max-width:600px){#grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#grid.looks{grid-template-columns:minmax(0,1fr)}.item{padding:8px}.item .foot{gap:4px}}
+#meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:start}
+#meta>input,#meta>select,#meta input[type=text]{width:100%;box-sizing:border-box}#meta>#rarity,#meta>label.f{grid-column:1/-1}#meta>label.f input{flex:1}
+.brandbox{display:flex;flex-direction:column;gap:6px;min-width:0}#brandSug{display:flex;flex-wrap:wrap;gap:6px}#brandSug:empty{display:none}#brandSug button{font-size:13px;padding:4px 10px;border-color:var(--cyan)}
+.brandrow{display:flex;gap:8px;align-items:center;justify-content:space-between}.brandrow span{min-width:0;overflow-wrap:anywhere}.brandrow input{flex:1;min-width:0}
+#share{background:var(--card);color:var(--fg);border:1px solid var(--purple);border-radius:18px;padding:14px;width:min(420px,calc(100vw - 32px));box-sizing:border-box;max-height:94vh}
+#share[open]{display:flex;flex-direction:column;gap:10px;align-items:center}#share::backdrop{background:#02010bcc}
+#shareImg{max-width:100%;height:46vh;object-fit:contain;border-radius:12px}
+#share{overflow:auto}#share>*{flex:none}#share .head,#share .strip,#shText{width:100%;box-sizing:border-box}
+#share .strip{flex-wrap:nowrap;overflow-x:auto;padding:3px}#share .strip>*{flex:none}
+#share button,#share .btn{padding:6px 12px;font-size:14px}
+.row.line{flex-wrap:nowrap}.line>button{flex:none}.line>input{flex:1;width:0;min-width:0}
+#stage button{padding:6px 11px;font-size:14px}#lookTotal{margin-left:auto}
+#bar .line{width:100%;max-width:520px}#barThumbs{flex:1;min-width:0}#barTotal{white-space:nowrap}
+body.hasbar .fab{bottom:124px}
+#grid.looks{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+@media (max-width:899px){#stage #look{flex-direction:row;justify-content:safe center;align-items:center;gap:4px;overflow-x:auto;min-height:92px;max-height:none}#stage #look .layer,#stage #look .torso{width:auto;flex:none;flex-wrap:nowrap}#stage #look img{width:76px;height:76px;margin:0}#stage #look p{font-size:14px;text-align:center}}
+@media (max-width:600px){#grid.looks{grid-template-columns:minmax(0,1fr)}}
+#addBox{background:var(--card);color:var(--fg);border:1px solid var(--purple);border-radius:18px;padding:16px;width:min(420px,calc(100vw - 32px));box-sizing:border-box;max-height:92vh;overflow:auto}
+#addBox[open]{display:flex;flex-direction:column;gap:10px}#addBox::backdrop{background:#02010bcc}
+#addBox>*{flex:none}#addBox a.btn,#addBox label.btn{text-align:center;text-decoration:none;font-weight:700}
+#gType button,#gFace button{padding:4px 11px;font-size:14px}
+/* Version sociale */
+body.cloud #tabs{grid-template-columns:repeat(5,minmax(0,1fr))}body.cloud #tabs button{font-size:13px}
+body.gated main,body.gated #bar{display:none}
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+#gate .box{width:min(380px,100%)}#gate h1{text-align:center}#gate p{text-align:center}
+.stack,#friends,#fHome,#fView{display:flex;flex-direction:column;gap:12px}
+input[type=email],input[type=password]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:10px 14px;min-width:0}
+#myCode{font-size:20px;letter-spacing:.12em;color:var(--peach);user-select:all}
+.flag{color:var(--peach)!important;font-weight:700}
+#fCats{flex-wrap:nowrap;overflow-x:auto;padding:3px}#fCats>*{flex:none}
+#fGrid .pic[aria-pressed="true"]{background:radial-gradient(closest-side,#0b6f78,transparent)}
+#fBar{position:fixed;z-index:6;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--purple);padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px;align-items:center}
+#fThumbs{display:flex;gap:6px;overflow-x:auto;max-width:100%}#fThumbs button{flex:none;width:52px;height:52px;padding:2px;border-radius:10px}
+#fBar .line{width:100%;max-width:520px}
+body.proposing main{padding-bottom:160px}
+#zoom{background:var(--card);color:var(--fg);border:1px solid var(--purple);border-radius:18px;padding:14px;width:min(520px,calc(100vw - 32px));box-sizing:border-box;max-height:94vh}
+#zoom[open]{display:flex;flex-direction:column;gap:8px}#zoom::backdrop{background:#02010bcc}
+#zImg{width:100%;max-height:60vh;object-fit:contain}
+</style>
+<div id="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+<main>
+  <header>
+    <div class="row between brand"><div class="row"><img src="data:image/webp;base64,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" alt="" width="36" height="36"><h1>Afterglow</h1></div>
+      <details id="menu"><summary class="btn" aria-label="Sauvegarde : importer ou exporter">⋯</summary>
+        <div><button id="openBrands">Marques</button><button id="export" hidden>Exporter</button><label class="btn">Importer<input type="file" id="import" accept=".json,application/json"></label></div>
+      </details>
+    </div>
+    <div id="stats"><span id="count" aria-live="polite">0 pièce</span><span id="total" hidden></span></div>
+  </header>
+  <button class="primary fab" id="add" aria-label="Ajouter une pièce"><span aria-hidden="true">+</span><em>Ajouter</em></button>
+  <div id="neon" aria-hidden="true"></div>
+  <p id="status" role="status">Chargement…</p>
+  <p id="io" role="status" hidden></p>
+  <section id="brands" class="box" hidden aria-label="Marques"><div class="row between"><h2>Marques</h2><button id="closeBrands">✕ Fermer</button></div><div id="brandList" class="box"></div></section>
+  <section id="editor" class="box" hidden>
+    <h2 id="edTitle">Nouvelle pièce</h2>
+    <canvas id="out" width="1000" height="1000"></canvas>
+    <div class="row">
+      <select id="cat" aria-label="Catégorie"></select>
+      <select id="genre" aria-label="Type"></select>
+      <select id="face" aria-label="Devant ou dos"><option value="front">Devant</option><option value="back">Dos</option></select>
+      <select id="attach" aria-label="Ajouter à une pièce existante"></select>
+    </div>
+    <div class="row" id="meta">
+      <input type="text" id="name" placeholder="Nom" maxlength="60" aria-label="Nom">
+      <div class="brandbox"><input type="text" id="brand" placeholder="Marque" maxlength="40" aria-label="Marque" autocomplete="off"><div id="brandSug"></div></div>
+      <input type="text" id="detail" placeholder="Couleur" maxlength="60" aria-label="Couleur">
+      <input type="text" id="shop" placeholder="Acheté où" maxlength="60" aria-label="Acheté où">
+      <label class="f">Acheté le <input type="date" id="date"></label>
+      <input type="number" id="price" placeholder="Prix" min="0" step="0.01" inputmode="decimal" aria-label="Prix">
+      <select id="currency" aria-label="Devise"></select>
+      <select id="rarity" aria-label="Rareté"><option value="">Sans rareté</option><option>Commun</option><option>Rare</option><option>Épique</option><option>Légendaire</option></select>
+    </div>
+    <div class="row"><button class="primary" id="save">Enregistrer</button><button id="skip">Annuler</button></div>
+  </section>
+  <div class="row" id="tabs"></div>
+  <section id="cabine" class="box" hidden>
+    <div id="stage"><div id="look"></div>
+      <div class="row line"><input type="text" id="lookName" placeholder="Nom de la tenue" maxlength="60" aria-label="Nom de la tenue"><button class="primary" id="saveLook">Enregistrer</button><button id="cancelLook" hidden>Annuler</button></div>
+      <div class="row"><button id="shareLook">Partager</button><button id="shuffle">Surprends-moi</button><button id="clear">Vider</button><span class="price" id="lookTotal"></span></div>
+    </div>
+    <input type="search" id="cq" placeholder="Chercher un vêtement" aria-label="Chercher un vêtement">
+    <div class="row" id="pickCats"></div>
+    <div id="picker"></div>
+  </section>
+  <div id="closet" style="display:contents">
+    <div id="dock"><section id="viewer" class="box" hidden aria-label="Vêtement agrandi"></section>
+    <input type="search" id="q" placeholder="Chercher un vêtement, une couleur, une marque" aria-label="Chercher"></div>
+    <div class="row" id="filters"></div>
+    <div class="row" id="genres"></div>
+  </div>
+  <input type="search" id="tq" placeholder="Chercher une tenue ou un vêtement" aria-label="Chercher une tenue" hidden>
+  <section id="friends" hidden aria-label="Amis">
+    <div id="fHome">
+      <div class="box">
+        <div class="row between"><h2 id="meName"></h2><button id="rename">Changer de nom</button></div>
+        <div class="row line" id="renameRow" hidden><input type="text" id="newName" maxlength="30" aria-label="Nouveau nom"><button class="primary" id="renameOk">OK</button></div>
+        <div class="row"><span>Mon code :</span><b id="myCode"></b></div>
+        <div class="row"><button id="sendCode">Envoyer mon invitation</button><button id="newCode">Changer de code</button></div>
+        <div class="row line"><input type="text" id="addCode" placeholder="Code d'un ami" maxlength="16" autocapitalize="characters" autocomplete="off" aria-label="Code d'un ami"><button class="primary" id="addFriend">Ajouter</button></div>
+        <small id="fMsg" role="status"></small>
+        <p>Tes amis voient tes pièces (photos, nom, marque, couleur, type, rareté). Ils ne voient ni prix, ni boutiques, ni dates, ni mesures, ni tenues, ni favoris. Les sous-vêtements sont masqués d'office.</p>
+      </div>
+      <div id="inbox" class="stack"></div>
+      <div id="mine"></div>
+      <div id="fList" class="stack"></div>
+      <div class="row"><button id="refresh">Actualiser</button><button id="logout">Se déconnecter</button></div>
+    </div>
+    <div id="fView" hidden>
+      <div class="row between"><button id="back">‹ Retour</button><h2 id="fName"></h2></div>
+      <p>Touche des pièces pour lui composer une tenue.</p>
+      <div class="row" id="fCats"></div>
+      <small id="pMsg" role="status"></small>
+      <div id="fGrid" class="grid"></div>
+      <div id="fBar" hidden><div id="fThumbs"></div><div class="row line"><input type="text" id="fNote" maxlength="140" placeholder="Un mot (facultatif)" aria-label="Un mot"><button class="primary" id="fSend">Proposer</button></div></div>
+    </div>
+  </section>
+  <div class="grid" id="grid"></div>
+  <section id="mesures" class="box" hidden><h2>Mes mesures</h2><div id="fields"></div><textarea id="m_notes" rows="3" maxlength="500" placeholder="Notes" aria-label="Notes"></textarea><div class="row"><button id="editM">Modifier</button><button class="primary" id="saveM" hidden>Enregistrer</button><button id="cancelM" hidden>Annuler</button><span id="mMsg" role="status"></span></div></section>
+  <section id="promptBox" class="box" hidden><h2>Prompt pour Gemini</h2><p>Le bouton « + Ajouter » remplit les [crochets] pour toi.</p><textarea id="promptText" rows="16" readonly aria-label="Prompt">Rendu 3D catalogue style boutique de jeu vidéo de [GENRE : t-shirt / tuque / veste / chaussure / montre] uniquement, cadrage [FACE SYMÉTRIQUE / DOS SYMÉTRIQUE / 3-QUARTS].
+- Fidélité stricte : garder coupe, matière, couleur, coutures, logos, imprimés et textes exacts. Ne rien inventer, corriger, traduire ou réécrire.
+- Aucun humain, mannequin, cintre, tête, support ou paire non demandée ; volume 3D naturel comme porté ou posé, sans plis parasites grossiers.
+- Posture selon le genre :
+  - Haut/veste : tombé naturel, micro-reliefs fidèles à la matière.
+  - Tuque/bonnet : couronne galbée, revers net.
+  - Chaussure : profil/3-quarts lisible, semelle propre.
+  - Montre : boîtier/cadran nets, bracelet galbé.
+- Éclairage studio doux par le haut, ombrage latéral discret, aucune ombre au sol.
+- Fond transparent (canal alpha PNG), sans fond uni, sans damier, sans décor, sans texte hors objet ni filigrane.
+- Carré 1:1, objet centré à ~80 % du cadre.</textarea><div class="row"><button class="primary" id="copy">Copier</button><span id="copyMsg" role="status"></span></div></section>
+</main>
+<dialog id="addBox" aria-labelledby="addTitle">
+  <div class="row between"><h2 id="addTitle">Ajouter une pièce</h2><button id="addClose">✕</button></div>
+  <b>1 · Créer le rendu avec Gemini</b>
+  <div class="row" id="gType"></div>
+  <div class="row" id="gFace"></div>
+  <a class="btn" id="gOpen" href="https://gemini.google.com/app" target="_blank" rel="noopener">Copier le prompt et ouvrir Gemini</a>
+  <small id="gMsg" role="status">Dans Gemini : joins ta photo, colle, envoie, puis enregistre l'image.</small>
+  <textarea id="gText" rows="5" readonly hidden aria-label="Prompt à copier"></textarea>
+  <b>2 · Importer le résultat</b>
+  <label class="btn primary">Choisir mes images<input type="file" id="file" accept="image/*" multiple></label>
+</dialog>
+<dialog id="share" aria-labelledby="shareTitle">
+  <div class="row between head"><h2 id="shareTitle">Partager</h2><button id="shareClose" aria-label="Fermer">✕</button></div>
+  <img id="shareImg" alt="Aperçu de l'image à partager">
+  <div class="row" id="shareFmt"></div>
+  <select id="shareOther" aria-label="Deuxième tenue" hidden></select>
+  <div class="row strip" id="shareAmb" aria-label="Ambiance"></div>
+  <label class="btn" id="shPhotoBox" hidden>Changer de photo<input type="file" id="shPhoto" accept="image/*"></label>
+  <div class="row" id="shareStyle"></div>
+  <input type="text" id="shText" maxlength="40" placeholder="Petite phrase (ex. Ce soir)" aria-label="Petite phrase">
+  <div class="row"><label class="f" id="shBrandBox"><input type="checkbox" id="shBrand" checked> Marques</label><label class="f"><input type="checkbox" id="shPrice"> Prix total</label></div>
+  <div class="row"><button class="primary" id="shareNative" hidden>Partager</button><button class="primary" id="shareSave">Enregistrer l'image</button><button id="shareCopy">Copier l'image</button></div>
+  <small id="shareMsg" role="status"></small>
+</dialog>
+<dialog id="zoom" aria-labelledby="zName">
+  <div class="row between"><h2 id="zName"></h2><button id="zClose" aria-label="Fermer">✕</button></div>
+  <img id="zImg" alt=""><small id="zInfo"></small><button id="zFlip">Voir le dos</button>
+</dialog>
+<div id="gate" hidden><div class="box">
+  <h1>Afterglow</h1>
+  <p id="gateMsg" role="status"></p>
+  <form id="gateForm" class="stack" hidden>
+    <input type="text" id="aName" placeholder="Ton prénom" maxlength="30" aria-label="Ton prénom" hidden>
+    <input type="email" id="aMail" placeholder="E-mail" autocomplete="email" aria-label="E-mail" required>
+    <input type="password" id="aPass" placeholder="Mot de passe (6 caractères ou plus)" minlength="6" aria-label="Mot de passe" required>
+    <button class="primary" id="aGo">Se connecter</button>
+  </form>
+  <button id="aSwitch" hidden>Créer un compte</button>
+</div></div>
+<div id="bar" hidden><div class="row line"><div id="barThumbs"></div><span class="price" id="barTotal"></span></div><div class="row line"><input type="text" id="barName" placeholder="Nom de la tenue" maxlength="60" aria-label="Nom de la tenue"><button class="primary" id="barSave">Enregistrer</button><button id="barClear" aria-label="Vider la tenue">✕</button></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const GENRES={
+"Couvre-chef":["Casquette","Bonnet","Bob","Chapeau","Béret","Visière"],
+"Haut":["T-shirt","Débardeur","Manches longues","Polo","Chemise","Chemisette","Maillot","Col roulé","Pull"],
+"Veste":["Sweat","Hoodie","Sweat zippé","Cardigan","Surchemise","Veste","Veste en jean","Veste en cuir","Blazer","Blouson","Bomber","Coupe-vent","Imperméable","Doudoune","Parka","Manteau","Gilet"],
+"Une-pièce":["Costume","Combinaison","Salopette","Robe"],
+"Bas":["Jean","Pantalon","Chino","Cargo","Jogging","Short","Bermuda","Short de bain","Legging","Jupe"],
+"Chaussures":["Baskets","Course","Bottes","Bottines","Mocassins","Habillées","Sandales","Tongs","Chaussons"],
+"Accessoire":["Sac","Sac à dos","Lunettes","Lunettes de soleil","Montre","Bijou","Collier","Bracelet","Bague","Ceinture","Écharpe","Gants","Cravate","Portefeuille"],
+"Sous-vêtements":["Chaussettes","Boxer","Slip","Maillot de corps","Pyjama"]};
+const lab=c=>c==="Veste"?"Vestes et sweats":c;
+const CATS=Object.keys(GENRES);
+CATS.forEach(c=>$("cat").add(new Option(lab(c),c)));
+const fillGenres=v=>{$("genre").replaceChildren(...GENRES[$("cat").value].map(g=>new Option(g,g)));if(v)$("genre").value=v};
+
+let docs=[],items=[],outfits=[],tab="Vêtements",filter="Tout",genre="",fav=false,side={},queue=[],photo=null,editing=null,col=null,assets=null,downloads=null,lastId="",busy=false;
+const uid=()=>"i"+Date.now()+Math.random().toString(36).slice(2,6);
+const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20C11.3 20 10.700 19.700 10 19.200C5.800 16.200 3 13.400 3 9.800C3 7 5.100 5 7.700 5C9.500 5 11 5.900 12 7.300C13 5.900 14.500 5 16.300 5C18.900 5 21 7 21 9.800C21 13.400 18.200 16.200 14 19.200C13.300 19.700 12.700 20 12 20Z"/></svg>';
+const CURRENCIES=["CAD","USD","EUR","GBP","CHF","JPY","AUD","MXN"];
+CURRENCIES.forEach(c=>$("currency").add(new Option(c,c)));
+/* Taux de référence BCE du 24 décembre 2026, en CAD par unité */
+const RATES={CAD:1,USD:1.4364,EUR:1.5362,GBP:1.835,CHF:1.661,JPY:0.008869,AUD:0.936,MXN:0.07205};
+const TIERS=["Commun","Rare","Épique","Légendaire"];
+const toCad=i=>i.price!=null?i.price*(RATES[i.currency]||1):null;
+const rarityOf=i=>i.rarity||"";
+const rClass=i=>{const r=rarityOf(i);return r?"r"+(TIERS.indexOf(r)+1):""};
+const badge=i=>el("span","badge "+rClass(i),rarityOf(i));
+function totalText(list){
+  const p=list.filter(i=>i.price!=null);if(!p.length)return "";
+  const t=new Intl.NumberFormat("fr-CA",{style:"currency",currency:"CAD"}).format(p.reduce((a,i)=>a+toCad(i),0));
+  const miss=list.length-p.length;
+  return (p.some(i=>i.currency&&i.currency!=="CAD")?"≈ ":"")+t+(miss?" · "+miss+" sans prix":"");
+}
+const ORDER=["Couvre-chef","Veste","Haut","Une-pièce","Bas","Chaussures","Sous-vêtements","Accessoire"];
+const byBody=(a,b)=>ORDER.indexOf(a.cat)-ORDER.indexOf(b.cat);
+const fixCat=d=>d.cat==="Haut"&&d.genre==="Sweat"?{...d,cat:"Veste"}:d;
+const norm=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+const brands=()=>[...new Set(items.map(i=>i.brand).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
+/* Une marque déjà connue garde son écriture d'origine */
+const canon=t=>brands().find(b=>norm(b)===norm(t))||String(t).trim();
+function suggest(){
+  const q=norm($("brand").value);
+  $("brandSug").replaceChildren(...brands().filter(b=>norm(b).includes(q)&&b!==$("brand").value).slice(0,6).map(b=>{const c=btn(b,"",()=>{$("brand").value=b;$("brandSug").replaceChildren()});c.type="button";return c}));
+}
+function brandRow(name,count,label,action,extra){
+  const r=el("div","brandrow"),t=el("span","",name+" · "+count+(count>1?" pièces":" pièce"));
+  r.append(t,btn(label,"",()=>action(r)));return r;
+}
+async function setBrand(match,change){
+  await guard(async()=>{for(const i of items.filter(match))await put(i.id,{...i,...change})});renderBrands();
+}
+function renderBrands(){
+  const rows=brands().map(b=>brandRow(b,items.filter(i=>i.brand===b).length,"Renommer",r=>{
+    const inp=el("input");inp.type="text";inp.value=b;inp.maxLength=40;inp.setAttribute("aria-label","Nouveau nom de "+b);
+    const ok=()=>{const v=inp.value.trim();if(!v||v===b){renderBrands();return}const same=brands().find(x=>x!==b&&norm(x)===norm(v));setBrand(i=>i.brand===b,{brand:same||v})};
+    inp.onkeydown=e=>{if(e.key==="Enter")ok()};r.replaceChildren(inp,btn("OK","primary",ok));inp.focus();
+  }));
+  const old=[...new Set(items.filter(i=>!i.brand&&i.detail).map(i=>i.detail))];
+  if(!rows.length)rows.push(el("p","","Aucune marque pour l'instant. Remplis le champ « Marque » d'une pièce."));
+  if(old.length)rows.push(el("p","","Saisi avant dans « Couleur, marque ». Touche ce qui est une marque :"),...old.map(d=>brandRow(d,items.filter(i=>!i.brand&&i.detail===d).length,"C'est une marque",()=>setBrand(i=>!i.brand&&i.detail===d,{brand:canon(d).slice(0,40),detail:""}))));
+  $("brandList").replaceChildren(...rows);
+}
+$("brand").oninput=$("brand").onfocus=suggest;
+$("openBrands").onclick=()=>{$("menu").open=false;$("brands").hidden=false;renderBrands();$("brands").scrollIntoView({block:"nearest"})};
+$("closeBrands").onclick=()=>$("brands").hidden=true;
+const buyData=o=>({shop:String(o.shop||"").trim().slice(0,60),date:/^\d{4}-\d{2}-\d{2}$/.test(o.date)?o.date:"",price:o.price!==""&&o.price!=null&&Number(o.price)>=0?Number(o.price):null,currency:CURRENCIES.includes(o.currency)?o.currency:"CAD",rarity:TIERS.includes(o.rarity)?o.rarity:"",brand:String(o.brand||"").trim().slice(0,40)});
+const buyForm=()=>buyData({shop:$("shop").value,date:$("date").value,price:$("price").value,currency:$("currency").value,rarity:$("rarity").value,brand:canon($("brand").value)});
+function buyLine(i){
+  const d=i.date?new Date(i.date+"T12:00").toLocaleDateString("fr-CA",{day:"numeric",month:"short",year:"numeric"}):"";
+  const p=i.price!=null?new Intl.NumberFormat("fr-CA",{style:"currency",currency:i.currency||"CAD"}).format(i.price):"";
+  return [i.shop,d,p].filter(Boolean).join(" · ");
+}
+const MESURES=[["grandeur","Grandeur"],["poids","Poids"],["tshirt","T-shirt"],["chemise","Chemise"],["poitrine","Poitrine"],["tour","Tour de taille"],["entrejambe","Entrejambe"],["jambe","Jambe extérieure"],["souliers","Chaussures"],["tete","Tour de tête"],["notes","Notes"]];
+for(const [k,t] of MESURES)if(k!=="notes"){const l=document.createElement("label"),n=document.createElement("input");l.textContent=t;n.type="text";n.id="m_"+k;n.maxLength=40;l.append(n);$("fields").append(l)}
+const lockM=on=>{for(const [k] of MESURES)$("m_"+k).readOnly=on;$("editM").hidden=!on;$("saveM").hidden=$("cancelM").hidden=on};
+const mesureData=o=>Object.fromEntries(MESURES.map(([k])=>[k,String(o[k]||"").slice(0,k==="notes"?500:40)]));
+let dirty=false;
+const say=t=>{$("status").textContent=t;$("status").hidden=!t};
+const tell=t=>{$("io").textContent=t;$("io").hidden=!t};
+const outside=(d,e)=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+const btn=(text,cls,fn)=>{const b=el("button",cls,text);b.onclick=fn;return b};
+const chip=(text,on,fn)=>{const b=btn(text,"",fn);b.setAttribute("aria-pressed",on);return b};
+const src=(i,f)=>{const a=i[f]||(f==="front"&&!i.back?i.asset:null);return a?(cloud?cloud.url(a):/^(blob|data):/.test(a)?a:"/_blob/"+a):null};
+const faceOf=i=>{const f=side[i.id]||"front";return src(i,f)?f:(src(i,"front")?"front":"back")};
+const img=i=>{const m=el("img","p");m.alt=i.name;m.src=src(i,faceOf(i));return m};
+
+/* Stockage : compte Claude, sinon mémoire de la page */
+function setDocs(list){
+  docs=list.sort((a,b)=>b.t-a.t);items=docs.filter(d=>!d.kind).map(fixCat);const m=docs.find(d=>d.id==="mesures");if(!dirty){const v=mesureData(m||{});for(const [k] of MESURES)$("m_"+k).value=v[k]}outfits=docs.filter(d=>d.kind==="outfit");
+  say(items.length?"":"Aucune pièce pour l'instant. Ajoute tes images de vêtements, ou importe une sauvegarde.");render();
+}
+async function put(id,data){
+  let d={...data};delete d.id;
+  if(col)return col.doc(id).set(d);
+  if(cloud)d=await cloud.put(id,d);
+  if(local)await idb("readwrite",t=>t.put({...d,id}));
+  setDocs([{...d,id},...docs.filter(x=>x.id!==id)]);
+}
+async function drop(id){
+  if(col)return col.doc(id).delete();
+  if(cloud)await cloud.drop(id);
+  if(local)await idb("readwrite",t=>t.delete(id));
+  setDocs(docs.filter(x=>x.id!==id));
+}
+const asDataURL=blob=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(r.error);r.readAsDataURL(blob)});
+const upload=async blob=>cloud?cloud.upload(blob):col?(await assets.upload(blob)).id:local?asDataURL(blob):URL.createObjectURL(blob);
+/* Version fichier, hors claude.ai : stockage du navigateur et téléchargement classique */
+let local=null,cloud=null;
+const idb=(mode,run)=>new Promise((ok,ko)=>{const t=local.transaction("docs",mode),r=run(t.objectStore("docs"));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>ko(t.error)});
+async function openLocal(){
+  local=await new Promise((ok,ko)=>{const r=indexedDB.open("afterglow",1);r.onupgradeneeded=()=>r.result.createObjectStore("docs",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+  setDocs(await idb("readonly",t=>t.getAll()));
+}
+const saveFile={save:async({filename,data})=>{
+  const a=document.createElement("a");a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=filename;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}};
+async function guard(fn){try{await fn()}catch(e){tell("L'opération a échoué ("+(cloud?explain(e):e.code||e.message)+"). Réessaie.")}}
+
+/* Ajout : image gardée telle quelle, centrée dans un carré de la couleur de son coin */
+function prepare(){
+  const g=$("out").getContext("2d");g.clearRect(0,0,1000,1000);
+  g.drawImage(photo,0,0,1,1,0,0,1000,1000);
+  const k=1000/Math.max(photo.width,photo.height),w=photo.width*k,h=photo.height*k;
+  g.clearRect((1000-w)/2,(1000-h)/2,w,h);g.drawImage(photo,(1000-w)/2,(1000-h)/2,w,h);
+}
+function openEditor(title){
+  $("edTitle").textContent=title;$("skip").textContent="Annuler";$("out").hidden=!!editing;
+  for(const i of ["face","attach"])$(i).hidden=!!editing;
+  $("meta").hidden=false;$("editor").hidden=false;$("editor").scrollIntoView({block:"nearest"});
+}
+async function next(){
+  editing=null;const file=queue.shift();
+  if(!file){$("editor").hidden=true;photo=null;return}
+  try{photo=await createImageBitmap(file)}catch(e){tell("Format d'image non lisible. Essaie une image JPG ou PNG.");return next()}
+  $("name").value=$("detail").value=$("shop").value=$("date").value=$("price").value=$("brand").value=$("rarity").value="";$("brandSug").replaceChildren();$("face").value=gen.face===1?"back":"front";$("cat").value=KINDS[gen.kind][1];fillGenres(KINDS[gen.kind][2]);
+  $("attach").replaceChildren(new Option("Nouvelle pièce",""),...items.map(i=>new Option("Autre face de : "+i.name,i.id)));
+  prepare();openEditor(queue.length?"Nouvelle pièce ("+queue.length+" en attente)":"Nouvelle pièce");
+  if($("face").value==="back")$("face").onchange();
+}
+function edit(i){
+  queue=[];photo=null;editing=i;$("cat").value=i.cat;fillGenres(i.genre);$("name").value=i.name;$("detail").value=i.detail||"";$("shop").value=i.shop||"";$("date").value=i.date||"";$("price").value=i.price??"";$("currency").value=i.currency||"CAD";$("rarity").value=i.rarity||"";$("brand").value=i.brand||"";$("brandSug").replaceChildren();openEditor("Modifier la pièce");
+}
+$("cat").onchange=()=>fillGenres();
+$("file").onchange=e=>{if($("viewer").contains($("editor")))closeViewer();const open=!!photo;$("addBox").close();queue.push(...e.target.files);e.target.value="";if(!open)next()};
+/* Un dos se rattache d'office à la dernière pièce ajoutée qui n'en a pas */
+$("face").onchange=()=>{const l=items.find(i=>i.id===lastId);$("attach").value=$("face").value==="back"&&l&&!l.back?l.id:"";$("meta").hidden=!!$("attach").value};
+$("attach").onchange=()=>$("meta").hidden=!!$("attach").value;
+$("skip").onclick=async()=>{await next();if(openId)renderViewer()};
+$("save").onclick=async()=>{
+  $("save").disabled=true;
+  await guard(async()=>{
+    const info={name:$("name").value.trim()||$("genre").value,detail:$("detail").value.trim(),cat:$("cat").value,genre:$("genre").value,...buyForm()};
+    if(editing){const cur=items.find(i=>i.id===editing.id)||editing;await put(cur.id,{...cur,...info})}
+    else{
+      const blob=await new Promise(r=>$("out").toBlob(r,"image/webp",.92));
+      const face=$("face").value,old=items.find(i=>i.id===$("attach").value),id=old?old.id:uid();
+      const ref=await upload(blob);
+      await put(id,old?{...old,[face]:ref}:{...info,[face]:ref,t:Date.now()});lastId=id;
+    }
+    tell("");await next();if(openId)renderViewer();
+  });
+  $("save").disabled=false;
+};
+const remove=i=>guard(async()=>{
+  await drop(i.id);
+  if(col)for(const a of [i.front,i.back,i.asset])if(a)await assets.delete(a).catch(()=>{});
+  if(cloud)await cloud.removeImages([i.front,i.back]);
+});
+const confirmBtn=fn=>{const b=btn("Supprimer","mini",()=>{if(b.dataset.sure)fn();else{b.dataset.sure=1;b.textContent="Confirmer"}});return b};
+
+/* Tenues */
+const matches=(i,q)=>[i.name,i.brand,i.detail,i.cat,i.genre,i.shop].join(" ").toLowerCase().includes(q);
+/* Cabine : on touche des miniatures ; hauts, vestes et accessoires se superposent */
+let look=new Set(),openId="",pickCat="",editLook="";
+const stopEdit=()=>{editLook="";look=new Set();$("lookName").value=$("barName").value=""};
+const LAYERS=["Haut","Veste","Accessoire"];
+const pool=c=>items.filter(i=>i.cat===c);
+const worn=()=>{const l=[...look].map(id=>items.find(i=>i.id===id)).filter(Boolean);return l.sort(byBody)};
+function wear(i){
+  if(look.delete(i.id))return;
+  if(!LAYERS.includes(i.cat))for(const o of pool(i.cat))look.delete(o.id);
+  look.add(i.id);
+}
+function swipe(node,fn){
+  let x0=null;
+  node.onpointerdown=e=>{x0=e.clientX;node.setPointerCapture(e.pointerId)};
+  node.onpointerup=e=>{if(x0!==null&&Math.abs(e.clientX-x0)>40)fn();x0=null};
+  node.onpointercancel=()=>x0=null;
+}
+function renderCabine(){
+  const used=CATS.filter(c=>pool(c).length);
+  if(!used.includes(pickCat))pickCat=used.includes("Haut")?"Haut":used[0]||"";
+  const w=worn();
+  $("look").replaceChildren(...[["Couvre-chef"],["Veste","Haut"],["Une-pièce"],["Bas"],["Chaussures"],["Sous-vêtements"],["Accessoire"]].map(cs=>w.filter(i=>cs.includes(i.cat))).filter(l=>l.length).map(l=>{const r=el("div",["Veste","Haut"].includes(l[0].cat)?"torso":"layer");r.append(...l.map(img));return r}));
+  $("lookTotal").textContent=totalText(w);$("cancelLook").hidden=!editLook;
+  if(!w.length)$("look").append(el("p","",used.length?"Touche des vêtements ci-dessous pour composer ta tenue.":"Ajoute d'abord des vêtements."));
+  $("pickCats").replaceChildren(...used.map(c=>{const n=w.filter(i=>i.cat===c).length;return chip(n?lab(c)+" ("+n+")":lab(c),c===pickCat,()=>{pickCat=c;renderCabine()})}));
+  const cq=$("cq").value.trim().toLowerCase();
+  $("picker").replaceChildren(...(cq?items.filter(i=>matches(i,cq)):pool(pickCat)).map(i=>{
+    const b=chip("",look.has(i.id),()=>{wear(i);renderCabine()});b.setAttribute("aria-label",i.name);b.title=i.name;b.append(img(i));return b}));
+}
+$("shuffle").onclick=()=>{
+  look=new Set();
+  for(const c of CATS){const l=pool(c);if(l.length&&!["Veste","Une-pièce","Accessoire","Sous-vêtements"].includes(c))look.add(l[Math.floor(Math.random()*l.length)].id)}
+  renderCabine();
+};
+$("clear").onclick=()=>{look=new Set();renderCabine()};
+
+/* Vue agrandie : panneau au-dessus de la recherche, la grille reste utilisable */
+function flip(i){if(src(i,"front")&&src(i,"back")){side[i.id]=faceOf(i)==="front"?"back":"front";render()}}
+/* Vue agrandie : on rogne les marges transparentes pour que le vêtement remplisse l'espace */
+const trimmed=new Map();
+function trim(m){
+  const key=m.getAttribute("src");
+  if(trimmed.has(key)){m.src=trimmed.get(key);return}
+  m.addEventListener("load",()=>{
+    try{
+      const w=m.naturalWidth,h=m.naturalHeight,c=document.createElement("canvas");c.width=w;c.height=h;
+      const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(m,0,0);
+      const d=g.getImageData(0,0,w,h).data;let a=w,b=h,x1=-1,y1=-1;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>40){if(x<a)a=x;if(x>x1)x1=x;if(y<b)b=y;if(y>y1)y1=y}
+      if(x1<0)return;
+      const o=document.createElement("canvas");o.width=x1-a+1;o.height=y1-b+1;o.getContext("2d").drawImage(c,a,b,o.width,o.height,0,0,o.width,o.height);
+      const u=o.toDataURL("image/webp",.92);trimmed.set(key,u);m.src=u;
+    }catch(e){}
+  },{once:true});
+}
+const editorHome=()=>{if($("editor").parentNode===$("viewer"))$("tabs").before($("editor"))};
+function closeViewer(){
+  openId="";
+  if($("viewer").contains($("editor"))){editing=null;$("editor").hidden=true;editorHome()}
+  $("viewer").hidden=true;$("viewer").classList.remove("editing");document.body.classList.remove("viewing");mark();
+}
+/* La pièce ouverte est entourée dans la liste ; précédent / suivant suivent la liste filtrée */
+const mark=()=>{for(const c of $("grid").children)c.classList.toggle("sel",!!openId&&c.dataset.id===openId)};
+function show(id){
+  if($("viewer").contains($("editor")))closeViewer();
+  openId=id;renderViewer();
+  const c=[...$("grid").children].find(x=>x.dataset.id===id);if(c)c.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+function step(n){
+  const ids=[...$("grid").children].map(c=>c.dataset.id).filter(Boolean);if(!ids.length||!openId)return;
+  const at=ids.indexOf(openId);show(ids[at<0?0:(at+n+ids.length)%ids.length]);
+}
+function renderViewer(){
+  const v=$("viewer");
+  if(v.contains($("editor"))){if(editing)return;editorHome()}
+  const i=items.find(x=>x.id===openId);
+  if(!i){closeViewer();return}
+  const big=img(i);big.className="big";trim(big);big.draggable=false;
+  let x0=null;big.onpointerdown=e=>{x0=e.clientX;big.setPointerCapture(e.pointerId)};big.onpointerup=e=>{if(x0!==null&&Math.abs(e.clientX-x0)>40)step(e.clientX<x0?1:-1);x0=null};
+  const top=el("div","row between"),h=btn("","heart",()=>guard(()=>put(i.id,{...i,fav:!i.fav})));h.innerHTML=HEART;h.style.position="static";
+  h.setAttribute("aria-pressed",!!i.fav);h.setAttribute("aria-label","Favori : "+i.name);
+  const nav=el("div","nav"),prev=btn("‹","mini",()=>step(-1)),nxt=btn("›","mini",()=>step(1));
+  prev.setAttribute("aria-label","Précédent");nxt.setAttribute("aria-label","Suivant");nav.append(prev,nxt);
+  top.append(btn("✕ Fermer","mini",closeViewer),nav,h);
+  const acts=el("div","row");
+  acts.append(btn(look.has(i.id)?"Retirer de la tenue":"+ Tenue","primary",()=>{wear(i);render()}));
+  if(src(i,"front")&&src(i,"back"))acts.append(btn(faceOf(i)==="front"?"Voir le dos":"Voir le devant","",()=>flip(i)));
+  const more=[];
+  if(cloud){
+    const star=chip(i.showcase?"★ En vitrine":"☆ Vitrine",!!i.showcase,()=>guard(()=>put(i.id,{...i,showcase:!i.showcase,hidden:false})));
+    const eye=chip(i.hidden?"Masquée aux amis":"Visible par les amis",!!i.hidden,()=>guard(()=>put(i.id,{...i,hidden:!i.hidden,showcase:i.hidden&&i.showcase})));
+    const social_=el("div","row");social_.append(star,eye);more.push(social_);
+  }
+  acts.append(btn("Modifier","",()=>{edit(i);v.replaceChildren($("editor"));v.classList.add("editing")}),confirmBtn(()=>remove(i)));
+  v.replaceChildren(top,big,el("b","",i.name),...(rarityOf(i)?[badge(i)]:[]),el("small","",[i.genre?lab(i.cat)+" · "+i.genre:lab(i.cat),i.brand,i.detail,buyLine(i)].filter(Boolean).join(" · ")),...more,acts);
+  v.classList.remove("editing");v.hidden=false;document.body.classList.add("viewing");mark();
+}
+/* Un clic dans le vide ferme le panneau ; Échap aussi */
+document.addEventListener("click",e=>{if(openId&&[document.documentElement,document.body,document.querySelector("main"),$("grid")].includes(e.target))closeViewer()});
+document.addEventListener("keydown",e=>{
+  if(!openId)return;
+  if(e.key==="Escape")closeViewer();
+  else if(!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&(e.key==="ArrowLeft"||e.key==="ArrowRight")){e.preventDefault();step(e.key==="ArrowLeft"?-1:1)}
+});
+
+/* Tenue en cours, visible depuis la liste des vêtements */
+function renderBar(){
+  const w=worn(),on=tab==="Vêtements"&&w.length>0;
+  $("bar").hidden=!on;document.body.classList.toggle("hasbar",on);$("add").hidden=tab!=="Vêtements";document.querySelector("main").style.marginBottom=on?"110px":"";
+  $("saveLook").textContent=$("barSave").textContent=editLook?"Mettre à jour":"Enregistrer";
+  $("barThumbs").replaceChildren(...w.map(i=>{const b=btn("","",()=>{wear(i);render()});b.setAttribute("aria-label","Retirer "+i.name);b.append(img(i));return b}));
+  $("barTotal").textContent=totalText(w).split(" · ")[0];
+}
+async function saveOutfit(input,button){
+  const ids=worn().map(i=>i.id);if(!ids.length)return;
+  button.disabled=true;
+  const old=outfits.find(o=>o.id===editLook);
+  await guard(async()=>{await put(old?old.id:uid(),{kind:"outfit",name:input.value.trim()||old?.name||"Tenue "+(outfits.length+1),ids,t:old?old.t:Date.now()});stopEdit();tab="Tenues";render()});
+  button.disabled=false;
+}
+$("barSave").onclick=()=>saveOutfit($("barName"),$("barSave"));
+$("barClear").onclick=$("cancelLook").onclick=()=>{stopEdit();render()};
+$("cq").oninput=renderCabine;$("tq").oninput=render;
+$("saveLook").onclick=()=>saveOutfit($("lookName"),$("saveLook"));
+
+function card(i){
+  const d=el("div","item"),p=el("button","pic");
+  p.setAttribute("aria-label","Agrandir : "+i.name);p.append(img(i));
+  d.dataset.id=i.id;p.onclick=()=>show(i.id);
+  const add=btn(look.has(i.id)?"✓":"+","add",()=>{wear(i);render()});add.setAttribute("aria-pressed",look.has(i.id));add.setAttribute("aria-label","Ajouter à la tenue : "+i.name);
+  const h=btn("","heart",()=>guard(()=>put(i.id,{...i,fav:!i.fav})));h.innerHTML=HEART;
+  h.setAttribute("aria-pressed",!!i.fav);h.setAttribute("aria-label","Favori : "+i.name);
+  if(rarityOf(i))d.classList.add(rClass(i));
+  const foot=el("div","row foot");if(rarityOf(i))foot.append(badge(i));foot.append(el("small","",i.genre?lab(i.cat)+" · "+i.genre:lab(i.cat)));
+  d.append(add,h,p,el("b","",i.name),el("small","",[i.brand,i.detail].filter(Boolean).join(" · ")),foot);
+  if(cloud&&(i.showcase||i.hidden))d.append(el("small","flag",i.hidden?"Masquée aux amis":"★ Vitrine"));
+  return d;
+}
+function outfitCard(o){
+  const d=el("div","item"),t=el("div","thumbs"),list=o.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean).sort(byBody);
+  t.append(...list.map(img));
+  const acts=el("div","row foot");
+  acts.append(btn("Partager","mini",()=>openShare(o.name,list)),btn("Modifier","mini",()=>{editLook=o.id;look=new Set(list.map(i=>i.id));$("lookName").value=$("barName").value=o.name;$("cq").value="";render();$("cabine").scrollIntoView({block:"start",behavior:"smooth"})}),confirmBtn(()=>guard(async()=>{if(editLook===o.id)stopEdit();await drop(o.id)})));
+  d.append(t,el("b","",o.name),el("small","",list.length+(list.length>1?" pièces":" pièce")),el("span","price",totalText(list)),acts);return d;
+}
+function favChip(){const b=chip("Favoris",fav,()=>{fav=!fav;render()});b.className="fav";b.insertAdjacentHTML("afterbegin",HEART);return b}
+function render(){
+  $("tabs").replaceChildren(...["Vêtements","Tenues",...(cloud?["Amis"]:[]),"Mesures","Prompt"].map(t=>chip(cloud?tabName(t):t,t===tab,()=>{tab=t;render()})));
+  $("closet").style.display=tab!=="Vêtements"?"none":"contents";
+  $("filters").replaceChildren(favChip(),...["Tout",...CATS].map(c=>chip(lab(c),c===filter,()=>{filter=c;genre="";render()})));
+  const present=GENRES[filter]?GENRES[filter].filter(g=>items.some(i=>i.cat===filter&&i.genre===g)):[];
+  if(!present.includes(genre))genre="";
+  $("genres").hidden=!present.length;
+  $("genres").replaceChildren(...present.map(g=>chip(g,g===genre,()=>{genre=genre===g?"":g;render()})));
+  const q=$("q").value.trim().toLowerCase();
+  $("grid").replaceChildren(...(tab==="Tenues"?outfits.filter(o=>{const t=$("tq").value.trim().toLowerCase();return !t||o.name.toLowerCase().includes(t)||o.ids.some(id=>items.some(i=>i.id===id&&matches(i,t)))}).map(outfitCard):items.filter(i=>(!fav||i.fav)&&(filter==="Tout"||i.cat===filter)&&(!genre||i.genre===genre)&&(i.name+" "+(i.detail||"")+" "+(i.genre||"")+" "+(i.shop||"")+" "+(i.brand||"")).toLowerCase().includes(q)).map(card)));
+  if(tab==="Tenues"&&!outfits.length)$("grid").append(el("p","","Aucune tenue. Compose-en une ci-dessus."));
+  $("count").textContent=items.length+(items.length>1?" pièces":" pièce");
+  const tt=totalText(items);$("total").textContent=tt;$("total").hidden=!tt;$("total").title="Valeur de la garde-robe";
+  $("grid").classList.toggle("looks",tab==="Tenues");
+  const other=["Mesures","Prompt","Amis"].includes(tab);
+  $("grid").hidden=other;$("cabine").hidden=tab!=="Tenues";$("mesures").hidden=tab!=="Mesures";$("promptBox").hidden=tab!=="Prompt";
+  if(tab==="Tenues")renderCabine();
+  $("tq").hidden=tab!=="Tenues";renderBar();
+  if(openId){if(tab!=="Vêtements")closeViewer();else renderViewer()}
+  if(cloud)socialRender();
+}
+
+/* Export / import : un fichier JSON qui contient aussi les images */
+const toData=url=>new Promise((ok,ko)=>{const m=new Image();m.onload=()=>{const c=document.createElement("canvas");c.width=m.naturalWidth;c.height=m.naturalHeight;c.getContext("2d").drawImage(m,0,0);ok(c.toDataURL("image/webp",.92))};m.onerror=()=>ko(new Error("image illisible"));m.src=url});
+function toBlob(u){
+  const m=/^data:(image\/(?:webp|png|jpeg));base64,(.+)$/.exec(u);if(!m)throw new Error("image invalide");
+  return new Blob([Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0))],{type:m[1]});
+}
+$("export").onclick=async()=>{
+  $("export").disabled=true;tell("Préparation de la sauvegarde…");
+  try{
+    if(cloud)await cloud.ready(docs);
+    const out=[];
+    for(const d of docs){const c={...d};delete c.asset;if(d.kind!=="outfit")for(const f of ["front","back"]){const u=src(d,f);if(u)c[f]=await toData(u)}out.push(c)}
+    await downloads.save({filename:"afterglow.json",data:JSON.stringify({app:"garde-robe",version:1,docs:out})});
+    tell(window.AFTERGLOW_FILE?"Téléchargement demandé. Si aucun fichier n'apparaît, ce lecteur le bloque : utilise l'app en ligne.":"Sauvegarde exportée.");
+  }catch(e){tell(e.code==="declined"?"Export annulé.":"Export impossible ("+(e.code||e.message)+").")}
+  $("export").disabled=false;
+};
+$("import").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file||busy)return;busy=true;
+  try{
+    const data=JSON.parse(await file.text());
+    if(data.app!=="garde-robe"||!Array.isArray(data.docs))throw new Error("ce n'est pas une sauvegarde Afterglow");
+    let n=0;
+    for(const d of data.docs){
+      tell("Import "+(++n)+" sur "+data.docs.length+"…");
+      if(!d||!/^[\w-]{1,80}$/.test(d.id))continue;
+      const t=Number(d.t)||Date.now(),name=String(d.name||"").slice(0,60),old=docs.find(x=>x.id===d.id);
+      if(d.kind==="outfit"){if(!old&&Array.isArray(d.ids))await put(d.id,{kind:"outfit",name,ids:d.ids.map(String).slice(0,40),t});continue}
+      if(d.kind==="profile"){if(d.id==="mesures"&&!old)await put("mesures",{kind:"profile",...mesureData(d),t});continue}
+      Object.assign(d,fixCat(d));if(old||!CATS.includes(d.cat))continue;
+      const it={name,detail:String(d.detail||"").slice(0,60),cat:d.cat,genre:GENRES[d.cat].includes(d.genre)?d.genre:"",fav:!!d.fav,t,showcase:!!d.showcase,...(typeof d.hidden==="boolean"?{hidden:d.hidden}:{}),...buyData(d)};
+      for(const f of ["front","back"])if(d[f])it[f]=await upload(toBlob(d[f]));
+      if(it.front||it.back)await put(d.id,it);
+    }
+    tell("Import terminé. Les pièces déjà présentes ont été conservées.");
+  }catch(err){tell("Import impossible : "+(err.code||err.message)+".")}
+  busy=false;
+};
+
+$("q").oninput=render;
+
+/* Ajout guidé : [nom, catégorie, type, mot dans le prompt] */
+const KINDS=[["T-shirt","Haut","T-shirt","t-shirt"],["Sweat","Veste","Sweat","sweat"],["Veste","Veste","Veste","veste"],["Pantalon","Bas","Pantalon","pantalon"],["Tuque","Couvre-chef","Bonnet","tuque"],["Casquette","Couvre-chef","Casquette","casquette"],["Chaussures","Chaussures","Baskets","chaussure"],["Montre","Accessoire","Montre","montre"]];
+const FACES=[["Devant","FACE SYMÉTRIQUE"],["Dos","DOS SYMÉTRIQUE"],["3/4","3-QUARTS"]];
+const gen={kind:0,face:0};
+const prompt_=()=>$("promptText").value.replace(/\[GENRE[^\]]*\]/,KINDS[gen.kind][3]).replace(/\[FACE[^\]]*\]/,FACES[gen.face][1]);
+function genChips(){
+  $("gType").replaceChildren(...KINDS.map((k,n)=>chip(k[0],n===gen.kind,()=>{gen.kind=n;genChips()})));
+  $("gFace").replaceChildren(...FACES.map((f,n)=>chip(f[0],n===gen.face,()=>{gen.face=n;genChips()})));
+}
+$("add").onclick=()=>{gen.kind=gen.face=0;genChips();$("gText").hidden=true;$("gMsg").textContent="Dans Gemini : joins ta photo, colle, envoie, puis enregistre l'image.";$("addBox").showModal()};
+$("addClose").onclick=()=>$("addBox").close();
+$("addBox").onclick=e=>{if(outside($("addBox"),e))$("addBox").close()};
+/* Le lien ouvre Gemini ; la copie se fait dans le même clic */
+$("gOpen").onclick=()=>{
+  const text=prompt_(),fail=()=>{$("gText").value=text;$("gText").hidden=false;$("gText").select();$("gMsg").textContent="Copie refusée : copie le texte ci-dessous à la main."};
+  try{navigator.clipboard.writeText(text).then(()=>$("gMsg").textContent="Prompt copié. Dans Gemini : joins ta photo, colle, envoie.",fail)}catch(e){fail()}
+};
+
+/* Image à partager : formats, ambiances, collage, comparaison « A ou B » */
+const shared={name:"",list:[],fmt:"Story",amb:"Ma couleur",style:"Aligné",seed:1,other:"",photo:null,blob:null,canvas:null,run:0};
+const load=u=>new Promise((ok,ko)=>{const m=new Image();m.onload=()=>ok(m);m.onerror=()=>ko(new Error("image illisible"));m.src=u});
+/* Zone réellement occupée par le vêtement, sans les marges transparentes */
+function bounds(m){
+  const w=m.naturalWidth,h=m.naturalHeight,c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(m,0,0);
+  const d=g.getImageData(0,0,w,h).data;let a=w,b=h,x1=-1,y1=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>40){if(x<a)a=x;if(x>x1)x1=x;if(y<b)b=y;if(y>y1)y1=y}
+  return x1<0?[0,0,w,h]:[a,b,x1-a+1,y1-b+1];
+}
+const boxes=new Map();
+const boxOf=m=>{if(!boxes.has(m.src))boxes.set(m.src,bounds(m));return boxes.get(m.src)};
+/* La couleur vive qui ressort le plus ; un gris chaud si la tenue est noire, blanche ou grise */
+function mainColor(pics){
+  const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d",{willReadFrequently:true});
+  const bins=Array.from({length:24},()=>({w:0,x:0,y:0,s:0}));let seen=0;
+  for(const m of pics){
+    g.clearRect(0,0,64,64);g.drawImage(m,0,0,64,64);const d=g.getImageData(0,0,64,64).data;
+    for(let k=0;k<d.length;k+=4){
+      if(d[k+3]<200)continue;seen++;
+      const r=d[k]/255,v=d[k+1]/255,b=d[k+2]/255,mx=Math.max(r,v,b),mn=Math.min(r,v,b),df=mx-mn,l=(mx+mn)/2;
+      const s=df?df/(1-Math.abs(2*l-1)):0;
+      if(s<.22||df<.08||l<.12||l>.9)continue;
+      const h=60*(mx===r?((v-b)/df+6)%6:mx===v?(b-r)/df+2:(r-v)/df+4),bin=bins[Math.floor(h/15)%24];
+      bin.w+=df;bin.x+=Math.cos(h*Math.PI/180)*df;bin.y+=Math.sin(h*Math.PI/180)*df;bin.s+=s*df;
+    }
+  }
+  const score=n=>bins[(n+23)%24].w/2+bins[n].w+bins[(n+1)%24].w/2;
+  let best=0;for(let n=1;n<24;n++)if(score(n)>score(best))best=n;
+  const b=bins[best];
+  if(!seen||b.w<seen*.0012)return {h:30,s:10};
+  return {h:Math.round((Math.atan2(b.y,b.x)*180/Math.PI+360)%360),s:Math.round(Math.max(40,Math.min(70,b.s/b.w*100)))};
+}
+const rng=seed=>()=>(seed=(seed*16807)%2147483647)/2147483647;
+const vertical=(g,y0,y1,stops)=>{const f=g.createLinearGradient(0,y0,0,y1);stops.forEach(([p,c])=>f.addColorStop(p,c));return f};
+function halo(g,x,y,r,rgb,a){const f=g.createRadialGradient(x,y,0,x,y,r);f.addColorStop(0,"rgba("+rgb+","+a+")");f.addColorStop(1,"rgba("+rgb+",0)");g.fillStyle=f;g.fillRect(x-r,y-r,2*r,2*r)}
+const fill=(g,style,x,y,w,h)=>{g.fillStyle=style;g.fillRect(x,y,w,h)};
+const INK={title:"#ff5ca8",glow:"#ff5ca8",text:"#f6f0ff",brand:"#00f0ff",price:"#ffb86b",shade:"rgba(0,0,0,.7)",rim:"rgba(255,255,255,.3)",drop:0};
+function palm(g,x,base,len,lean){
+  const tx=x+lean,ty=base-len,L=len*.42;g.strokeStyle=g.fillStyle="#0a0618";g.lineCap="round";g.lineWidth=len*.035;
+  g.beginPath();g.moveTo(x,base);g.quadraticCurveTo(x+lean*.1,base-len*.6,tx,ty);g.stroke();
+  for(const deg of [185,215,250,290,325,355,30]){
+    const a=deg*Math.PI/180,ex=tx+Math.cos(a)*L,ey=ty+Math.sin(a)*L+L*.35,cx=tx+Math.cos(a)*L*.55,cy=ty+Math.sin(a)*L*.55-L*.2;
+    g.beginPath();g.moveTo(tx,ty);g.quadraticCurveTo(cx,cy,ex,ey);g.quadraticCurveTo(cx,cy+L*.22,tx,ty);g.fill();
+  }
+}
+/* Chaque ambiance peint le fond et renvoie les couleurs du texte */
+const THEMES={
+"Ma couleur":(g,W,H,pics)=>{
+  const {h,s}=mainColor(pics);
+  fill(g,vertical(g,0,H,[[0,`hsl(${h},${s}%,8%)`],[1,`hsl(${h},${s}%,32%)`]]),0,0,W,H);
+  const f=g.createRadialGradient(W/2,H*.52,0,W/2,H*.52,W*.8);f.addColorStop(0,`hsla(${h},${s}%,68%,.55)`);f.addColorStop(1,`hsla(${h},${s}%,68%,0)`);fill(g,f,0,0,W,H);
+  return {...INK,title:`hsl(${h},85%,82%)`,glow:`hsl(${h},85%,60%)`,text:"#fff",brand:`hsl(${h},70%,86%)`,price:"#ffd9a8"};
+},
+"Ma photo":(g,W,H)=>{
+  const p=shared.photo,k=Math.max(W/p.width,H/p.height);
+  g.drawImage(p,(W-p.width*k)/2,(H-p.height*k)/2,p.width*k,p.height*k);
+  fill(g,vertical(g,0,H,[[0,"rgba(5,3,26,.75)"],[.25,"rgba(5,3,26,.2)"],[.75,"rgba(5,3,26,.2)"],[1,"rgba(5,3,26,.8)"]]),0,0,W,H);
+  return {...INK,shade:"rgba(0,0,0,.85)",rim:"rgba(255,255,255,.4)"};
+},
+"Coucher de soleil":(g,W,H)=>{
+  const hz=H*.76,R=W*.34;
+  fill(g,vertical(g,0,hz,[[0,"#1b0b3a"],[.45,"#6b2473"],[.78,"#e0559a"],[1,"#ffc27a"]]),0,0,W,hz);
+  g.save();g.beginPath();for(let y=hz-R;y<hz;y+=30){const gap=Math.max(0,(y-hz+R*.6)/(R*.6))*16;g.rect(0,y,W,30-gap)}g.clip();
+  g.fillStyle=vertical(g,hz-R,hz,[[0,"#ffe9a8"],[1,"#ff5c9e"]]);g.beginPath();g.arc(W/2,hz,R,Math.PI,0);g.fill();g.restore();
+  fill(g,vertical(g,hz,H,[[0,"#4a1a62"],[1,"#090520"]]),0,hz,W,H-hz);
+  for(let n=0;n<14;n++){const w=R*1.5*(1-n/17);fill(g,"rgba(255,180,135,"+(.45-n*.028)+")",(W-w)/2+(n%2?24:-24),hz+10+n*n*1.4+n*9,w,4)}
+  return {...INK,brand:"#8ff6ff",rim:"rgba(255,240,220,.35)"};
+},
+"Palmiers":(g,W,H)=>{
+  fill(g,vertical(g,0,H,[[0,"#06283d"],[.4,"#3b2a6b"],[.72,"#c8547e"],[1,"#ff9a5a"]]),0,0,W,H);
+  halo(g,W/2,H*.5,W*.7,"255,200,180",.3);
+  palm(g,30,H+20,H*.5,110);palm(g,150,H+20,H*.27,50);palm(g,W-20,H+20,H*.38,-90);
+  return {...INK,title:"#ff8cc4",brand:"#fff",price:"#fff1c9",shade:"rgba(0,0,0,.85)"};
+},
+"Néon":(g,W,H)=>{
+  const hz=H*.72;
+  fill(g,"#05031a",0,0,W,H);halo(g,W/2,hz,W*.8,"188,108,255",.45);fill(g,"#070320",0,hz,W,H-hz);
+  g.strokeStyle="rgba(255,92,168,.75)";g.lineWidth=3;g.beginPath();
+  for(let n=-12;n<=12;n++){g.moveTo(W/2+n*28,hz);g.lineTo(W/2+n*230,H)}
+  for(let n=1;n<=10;n++){const y=hz+(H-hz)*(n/10)**2;g.moveTo(0,y);g.lineTo(W,y)}
+  g.stroke();
+  g.save();g.strokeStyle="#00f0ff";g.shadowColor="#00f0ff";g.shadowBlur=40;g.lineWidth=7;
+  g.beginPath();g.moveTo(0,hz);g.lineTo(W,hz);g.stroke();g.strokeStyle="#ff5ca8";g.shadowColor="#ff5ca8";g.beginPath();g.arc(W/2,H*.47,W*.44,0,Math.PI*2);g.stroke();g.restore();
+  return {...INK,rim:"rgba(150,220,255,.45)"};
+},
+"Nuit":(g,W,H)=>{
+  fill(g,vertical(g,0,H,[[0,"#02051a"],[.65,"#132459"],[1,"#2b3f7a"]]),0,0,W,H);
+  const r=rng(4217);for(let n=0;n<170;n++){g.fillStyle="rgba(255,255,255,"+(.25+r()*.7)+")";g.beginPath();g.arc(r()*W,r()*H*.85,.8+r()*2.2,0,Math.PI*2);g.fill()}
+  const m=document.createElement("canvas");m.width=m.height=220;const k=m.getContext("2d");
+  k.shadowColor="#ffe9c4";k.shadowBlur=24;k.fillStyle="#ffe9c4";k.beginPath();k.arc(110,110,70,0,Math.PI*2);k.fill();
+  k.shadowBlur=0;k.globalCompositeOperation="destination-out";k.beginPath();k.arc(78,92,66,0,Math.PI*2);k.fill();
+  g.drawImage(m,W-235,30);
+  halo(g,W/2,H*.52,W*.75,"150,180,255",.3);
+  return {...INK,title:"#ffe9c4",glow:"#ffd98a",brand:"#a9c8ff",rim:"rgba(190,210,255,.45)"};
+},
+"Studio":(g,W,H)=>{
+  fill(g,"#e9e2d8",0,0,W,H);halo(g,W/2,H*.45,W*.95,"255,255,255",.9);
+  return {title:"#b3135a",glow:"transparent",text:"#1c1424",brand:"#4d3d70",price:"#8a4b14",shade:"transparent",rim:"rgba(40,20,40,.3)",drop:20};
+}};
+const piecesOf=o=>o.ids.map(id=>items.find(i=>i.id===id)).filter(Boolean).sort(byBody);
+/* Les autres tenues enregistrées, pour le « A ou B » */
+function rivals(){
+  const key=l=>l.map(i=>i.id).sort().join(),mine=key(shared.list);
+  return outfits.filter(o=>{const l=piecesOf(o);return l.length&&key(l)!==mine});
+}
+async function drawShare(){
+  const run=++shared.run,duel=shared.fmt==="A ou B",story=shared.fmt!=="Message",W=1080,H=story?1920:1080;
+  shared.blob=shared.canvas=null;$("shareSave").disabled=$("shareCopy").disabled=true;$("shareMsg").textContent="Préparation…";
+  try{
+    try{await Promise.all([document.fonts.load('600 90px Oswald'),document.fonts.load('600 36px "Source Sans 3"')])}catch(e){}
+    const rival=duel&&outfits.find(o=>o.id===shared.other),lists=[shared.list,...(rival?[piecesOf(rival)]:[])];
+    const pics=await Promise.all(lists.map(l=>Promise.all(l.map(i=>load(src(i,"front")||src(i,"back"))))));
+    if(run!==shared.run)return;
+    const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d");
+    const ink=THEMES[shared.amb](g,W,H,pics.flat());
+    g.textAlign="center";
+    const fit=(t,x,y,size,color,font='"Source Sans 3",sans-serif',max=W-100,shade=ink.shade)=>{
+      g.save();g.fillStyle=color;g.shadowColor=shade;g.shadowBlur=18;
+      do{g.font="600 "+size+"px "+font;size-=2}while(g.measureText(t).width>max&&size>20);
+      g.fillText(t,x,y);g.restore();
+    };
+    const place=(m,cx,cy,mw,mh,a=0)=>{
+      const [sx,sy,sw,sh]=boxOf(m),r=Math.min(mw/sw,mh/sh),w=sw*r,h=sh*r;
+      g.save();g.translate(cx,cy);g.rotate(a);g.shadowColor=ink.rim;g.shadowBlur=36;g.shadowOffsetY=ink.drop;
+      g.drawImage(m,sx,sy,sw,sh,-w/2,-h/2,w,h);g.restore();
+    };
+    const head=story?230:112;
+    fit("Afterglow",W/2,head,story?110:70,ink.title,"Oswald,sans-serif",W-100,ink.glow);
+    fit($("shText").value.trim()||(duel?"Je mets laquelle ?":shared.name),W/2,head+(story?86:60),story?54:40,ink.text);
+    const price=l=>$("shPrice").checked?totalText(l).split(" · ")[0]:"";
+    if(duel){
+      /* Deux colonnes ; le bas reste libre pour le sondage Instagram */
+      const top=head+170,bottom=H-420;
+      lists.forEach((l,k)=>{
+        const mid=W/4+k*W/2,n=pics[k].length,cols=n>4?2:1,rows=Math.ceil(n/cols),cw=(W/2-60)/cols,ch=(bottom-top-110)/rows;
+        fit("AB"[k],mid,top+75,96,ink.title,"Oswald,sans-serif",200,ink.glow);
+        pics[k].forEach((m,j)=>place(m,mid+((j%cols)-(cols-1)/2)*cw,top+110+(Math.floor(j/cols)+.5)*ch,cw-20,ch-20));
+        if(price(l))fit(price(l),mid,bottom+65,42,ink.price);
+      });
+      g.globalAlpha=.4;fill(g,ink.text,W/2-2,top+40,4,bottom-top-40);g.globalAlpha=1;
+    }else{
+      const names=$("shBrand").checked?[...new Set(shared.list.map(i=>i.brand).filter(Boolean))].join("  ·  "):"",total=price(shared.list);
+      const top=head+(story?150:90),bottom=H-(names&&total?(story?280:150):names||total?(story?220:105):(story?150:40));
+      const collage=shared.style==="Collage",rand=rng(shared.seed*7919+13);rand();rand();
+      let list=pics[0];const n=list.length;
+      if(collage&&shared.seed>1)list=list.map(m=>[rand(),m]).sort((a,b)=>a[0]-b[0]).map(p=>p[1]);
+      const cols=collage?(n<=(story?2:1)?1:n<=(story?6:4)?2:3):story?(n<=3?1:2):(n<=1?1:n<=4?2:3),rows=Math.ceil(n/cols),cw=(W-100)/cols,ch=(bottom-top)/rows;
+      list.forEach((m,k)=>{
+        const row=Math.floor(k/cols),inRow=row===rows-1?n-row*cols:cols;
+        let cx=(W-inRow*cw)/2+(k%cols+.5)*cw,cy=top+(row+.5)*ch,a=0;
+        if(!collage)return place(m,cx,cy,cw-24,ch-24);
+        cx+=(rand()-.5)*cw*.1;cy+=(rand()-.5)*ch*.06+(cols>1?(k%cols%2?.04:-.04)*ch:0);a=(k%2?1:-1)*(.05+rand()*.11);
+        if(cols===1)return place(m,cx+(n>1?(k%2?.13:-.13)*cw:0),cy,cw*.68,(ch-24)*.94,a);
+        place(m,cx,cy,(cw-24)*1.1,(ch-24)*.96,a);
+      });
+      let y=bottom+(story?80:45);
+      if(names){fit(names,W/2,y,story?40:30,ink.brand);y+=story?70:45}
+      if(total)fit(total,W/2,y,story?48:36,ink.price);
+    }
+    const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.92));
+    if(run!==shared.run)return;
+    shared.blob=blob;shared.canvas=c;$("shareImg").src=c.toDataURL("image/jpeg",.9);
+    $("shareSave").disabled=$("shareCopy").disabled=false;
+    $("shareMsg").textContent=!downloads?"Fais un appui long sur l'image pour l'enregistrer.":duel?"Dans ta story, ajoute le sondage « A / B » en bas.":cloud&&canSendImage()?"Touche « Partager » pour l'envoyer.":"Enregistre l'image, puis envoie-la depuis ta galerie.";
+  }catch(e){if(run===shared.run)$("shareMsg").textContent="Image impossible à créer : "+e.message+"."}
+}
+function shareSet(k,v){shared[k]=v;shareUI();drawShare()}
+function shareUI(){
+  const duel=shared.fmt==="A ou B",others=rivals();
+  $("shareFmt").replaceChildren(...["Story","Message","A ou B"].map(t=>chip(t,t===shared.fmt,()=>{
+    if(t==="A ou B"&&!rivals().length){$("shareMsg").textContent="Enregistre une deuxième tenue pour comparer.";return}
+    shareSet("fmt",t)})));
+  $("shareOther").hidden=!duel;
+  if(duel){
+    if(!others.some(o=>o.id===shared.other))shared.other=others[0].id;
+    $("shareOther").replaceChildren(...others.map(o=>new Option("Contre : "+o.name,o.id)));$("shareOther").value=shared.other;
+  }
+  $("shareAmb").replaceChildren(...Object.keys(THEMES).map(t=>chip(t,t===shared.amb,()=>{if(t==="Ma photo"&&!shared.photo)$("shPhoto").click();else shareSet("amb",t)})));
+  $("shPhotoBox").hidden=shared.amb!=="Ma photo";
+  $("shareStyle").hidden=$("shBrandBox").hidden=duel;
+  $("shareStyle").replaceChildren(...["Aligné","Collage"].map(t=>chip(t,t===shared.style,()=>shareSet("style",t))),...(shared.style==="Collage"?[btn("Mélanger","",()=>shareSet("seed",shared.seed+1))]:[]));
+}
+function openShare(name,list){
+  if(!list.length)return;
+  shared.name=name;shared.list=[...list].sort(byBody);shared.seed=1;if(shared.fmt==="A ou B")shared.fmt="Story";
+  $("shText").value="";$("shareImg").removeAttribute("src");$("shareSave").hidden=!downloads;
+  $("shareCopy").hidden=!(window.ClipboardItem&&navigator.clipboard?.write);
+  $("shareNative").hidden=!(cloud&&canSendImage());
+  shareUI();$("share").showModal();drawShare();
+}
+$("shareLook").onclick=()=>openShare($("lookName").value.trim()||"Ma tenue",worn());
+$("shBrand").onchange=$("shPrice").onchange=drawShare;
+let typing;$("shText").oninput=()=>{clearTimeout(typing);typing=setTimeout(drawShare,400)};
+$("shareOther").onchange=()=>shareSet("other",$("shareOther").value);
+$("shPhoto").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{shared.photo=await createImageBitmap(f);shareSet("amb","Ma photo")}catch(x){$("shareMsg").textContent="Photo illisible. Essaie une image JPG ou PNG."}
+};
+$("shareClose").onclick=()=>$("share").close();
+$("share").onclick=e=>{if(outside($("share"),e))$("share").close()};
+$("shareSave").onclick=async()=>{
+  if(!shared.blob)return;
+  try{await downloads.save({filename:"afterglow-tenue.jpg",data:shared.blob});$("shareMsg").textContent="Image enregistrée."}
+  catch(e){$("shareMsg").textContent="Pas enregistrée. Fais un appui long sur l'image."}
+};
+$("shareCopy").onclick=async()=>{
+  if(!shared.canvas)return;
+  const canvas=shared.canvas;
+  try{await navigator.clipboard.write([new ClipboardItem({"image/png":new Promise(r=>canvas.toBlob(r,"image/png"))})]);$("shareMsg").textContent="Image copiée. Colle-la dans ta conversation."}
+  catch(e){$("shareMsg").textContent="Copie refusée ici. Utilise « Enregistrer l'image »."}
+};
+/* Favori : le cœur éclate en particules. Élément à part pour survivre au réaffichage */
+document.addEventListener("click",e=>{
+  const h=e.target.closest(".heart");if(!h||h.getAttribute("aria-pressed")==="true")return;
+  const r=h.getBoundingClientRect(),b=el("div","burst");b.setAttribute("popover","manual");b.setAttribute("aria-hidden","true");
+  b.style.left=r.left+r.width/2+"px";b.style.top=r.top+r.height/2+"px";b.innerHTML=HEART+"<b></b>";
+  for(let n=0;n<8;n++){const p=el("i");p.style.setProperty("--a",n*45+"deg");p.style.background=["#ff5ca8","#ffb86b","#bc6cff","#00f0ff"][n%4];b.append(p)}
+  document.body.append(b);try{b.showPopover()}catch(x){}
+  navigator.vibrate?.(15);setTimeout(()=>b.remove(),750);
+},true);
+$("mesures").oninput=()=>{dirty=true;$("mMsg").textContent=""};
+$("saveM").onclick=()=>guard(async()=>{await put("mesures",{kind:"profile",...mesureData(Object.fromEntries(MESURES.map(([k])=>[k,$("m_"+k).value]))),t:Date.now()});dirty=false;lockM(true);$("mMsg").textContent="Enregistré."});
+$("editM").onclick=()=>{lockM(false);$("mMsg").textContent="";$("m_grandeur").focus()};
+$("cancelM").onclick=()=>{dirty=false;const v=mesureData(docs.find(d=>d.id==="mesures")||{});for(const [k] of MESURES)$("m_"+k).value=v[k];lockM(true)};
+lockM(true);
+$("copy").onclick=()=>navigator.clipboard.writeText($("promptText").value).then(()=>$("copyMsg").textContent="Copié.",()=>{$("promptText").select();$("copyMsg").textContent="Texte sélectionné : copie-le à la main."});
+/* Molette verticale = défilement horizontal des filtres sur PC */
+for(const id of ["filters","genres","shareAmb"])$(id).addEventListener("wheel",e=>{const r=$(id);if(r.scrollWidth>r.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();r.scrollLeft+=e.deltaY}},{passive:false});
+/* Le menu de sauvegarde se ferme après un choix ou un clic ailleurs */
+document.addEventListener("click",e=>{if(!$("menu").contains(e.target)||e.target.closest("#export"))$("menu").open=false});
+$("import").addEventListener("change",()=>$("menu").open=false);
+/* ---------- Version sociale : comptes, amis, vitrine, propositions ---------- */
+const CFG=window.AFTERGLOW_SUPABASE||{};
+const BUCKET="pieces";
+const BLANK="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const urls=new Map(); /* chemin de la photo -> adresse locale */
+let sb=null,me=null,lastLoad=0,lastSocial=0,signing=false;
+const social={name:"",code:"",friends:[],inbox:[],view:"",pick:new Set(),cat:"Tout",zoom:null,side:"front"};
+
+function explain(e){
+  const m=String(e?.message||e),c=e?.code||"";
+  if(/Invalid login/i.test(m))return "E-mail ou mot de passe incorrect.";
+  if(/already (been )?registered/i.test(m))return "Un compte existe déjà avec cet e-mail. Connecte-toi.";
+  if(/not confirmed/i.test(m))return "Compte non confirmé. Désactive « Confirm email » dans Supabase, puis supprime ce compte et recrée-le.";
+  if(/signups? (are )?(not allowed|disabled)/i.test(m))return "Les inscriptions sont fermées.";
+  if(/Invalid API key/i.test(m))return "Clé refusée. Vérifie la clé « publishable » dans config.js.";
+  if(["PGRST205","PGRST202","42P01"].includes(c))return "La base n'est pas prête. Colle supabase.sql dans le SQL Editor de Supabase, puis « Run ».";
+  if(c==="42501")return "Accès refusé par la base. Relance supabase.sql.";
+  if(/Bucket not found/i.test(m))return "Le dossier des photos manque. Relance supabase.sql.";
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return "Supabase est injoignable. Vérifie ta connexion, l'adresse dans config.js et que le projet n'est pas en pause.";
+  return m;
+}
+const ok=r=>{if(r.error)throw r.error;return r.data};
+
+/* Photos : téléchargées une fois, puis gardées sur l'appareil */
+const cacheKey=p=>"https://afterglow.invalid/"+p;
+async function cacheGet(p){try{const r=await(await caches.open("afterglow-img")).match(cacheKey(p));return r?await r.blob():null}catch(e){return null}}
+async function cachePut(p,b){try{await(await caches.open("afterglow-img")).put(cacheKey(p),new Response(b))}catch(e){}}
+const pathsOf=list=>list.flatMap(i=>[i.front,i.back]).filter(Boolean);
+async function loadImages(paths,progress){
+  const todo=[...new Set(paths)].filter(p=>!urls.has(p));let done=0;
+  const worker=async()=>{
+    for(let p;(p=todo.pop());){
+      try{
+        let blob=await cacheGet(p);
+        if(!blob){blob=ok(await sb.storage.from(BUCKET).download(p));cachePut(p,blob)}
+        urls.set(p,URL.createObjectURL(blob));
+      }catch(e){}
+      done++;if(progress)progress(done,done+todo.length);
+    }
+  };
+  await Promise.all([1,2,3,4,5,6].map(worker));
+}
+
+const toDoc=r=>{
+  const d={id:r.id,name:r.name,brand:r.brand,detail:r.detail,cat:r.cat,genre:r.genre,rarity:r.rarity,showcase:r.showcase,hidden:r.hidden,t:Number(r.t)};
+  if(r.front)d.front=r.front;if(r.back)d.back=r.back;return d;
+};
+const store={
+  url:p=>urls.get(p)||BLANK,
+  async upload(blob){
+    const ext=blob.type==="image/png"?"png":blob.type==="image/jpeg"?"jpg":"webp",path=me+"/"+uid()+"."+ext;
+    ok(await sb.storage.from(BUCKET).upload(path,blob,{contentType:blob.type,cacheControl:"31536000"}));
+    urls.set(path,URL.createObjectURL(blob));cachePut(path,blob);return path;
+  },
+  /* Les champs partagés vont dans « items », tout le reste dans « private_docs » */
+  async put(id,d){
+    const hide=(data)=>sb.from("private_docs").upsert({owner:me,id,data},{onConflict:"owner,id"});
+    if(d.kind){ok(await hide(d));return d}
+    const row={owner:me,id,name:String(d.name||"").slice(0,60),brand:String(d.brand||"").slice(0,40),detail:String(d.detail||"").slice(0,60),
+      cat:d.cat,genre:d.genre||"",rarity:d.rarity||"",showcase:!!d.showcase,
+      hidden:typeof d.hidden==="boolean"?d.hidden:d.cat==="Sous-vêtements",front:d.front||null,back:d.back||null,t:d.t||Date.now()};
+    const priv={shop:d.shop||"",date:d.date||"",price:d.price??null,currency:d.currency||"CAD",fav:!!d.fav};
+    ok(await sb.from("items").upsert(row,{onConflict:"owner,id"}));
+    ok(await hide(priv));
+    return {...toDoc(row),...priv};
+  },
+  async drop(id){
+    ok(await sb.from("items").delete().eq("owner",me).eq("id",id));
+    ok(await sb.from("private_docs").delete().eq("owner",me).eq("id",id));
+  },
+  async removeImages(paths){const p=paths.filter(Boolean);if(p.length)await sb.storage.from(BUCKET).remove(p)},
+  async ready(list){
+    const p=pathsOf(list.filter(d=>!d.kind));await loadImages(p);
+    if(p.some(x=>!urls.has(x)))throw new Error("certaines photos n'ont pas pu être téléchargées");
+  }
+};
+
+async function loadMine(){
+  const [rows,priv]=(await Promise.all([
+    sb.from("items").select("*").eq("owner",me),
+    sb.from("private_docs").select("id,data").eq("owner",me)])).map(ok);
+  const extra=new Map(priv.map(r=>[r.id,r.data]));
+  const list=rows.map(r=>({...toDoc(r),...(extra.get(r.id)||{})}));
+  for(const r of priv)if(r.data.kind)list.push({...r.data,id:r.id});
+  await loadImages(pathsOf(rows),(n,all)=>say("Chargement des photos "+n+" sur "+all+"…"));
+  lastLoad=Date.now();setDocs(list);
+}
+async function loadSocial(){
+  const [people,invite,links,inbox]=(await Promise.all([
+    sb.from("profiles").select("id,name"),
+    sb.from("invites").select("code").eq("user_id",me),
+    sb.from("friendships").select("a,b"),
+    sb.from("suggestions").select("*").eq("to_user",me).order("created_at",{ascending:false})])).map(ok);
+  const names=new Map(people.map(p=>[p.id,p.name])),ids=links.map(f=>f.a===me?f.b:f.a);
+  const theirs=ids.length?ok(await sb.from("items").select("*").in("owner",ids).order("t",{ascending:false})):[];
+  social.name=names.get(me)||"Moi";social.code=invite[0]?.code||"";
+  social.friends=ids.map(id=>({id,name:names.get(id)||"Ami",items:theirs.filter(r=>r.owner===id&&!r.hidden).map(r=>fixCat(toDoc(r)))}))
+    .sort((a,b)=>a.name.localeCompare(b.name,"fr"));
+  social.inbox=inbox.filter(s=>ids.includes(s.from_user));
+  lastSocial=Date.now();
+  await loadImages(social.friends.flatMap(f=>pathsOf(preview(f))));
+  render();
+}
+const fail=e=>{if(tab==="Amis")$("fMsg").textContent=explain(e);else tell(explain(e))};
+const refresh=()=>loadSocial().catch(fail);
+
+/* ---------- Écran « Amis » ---------- */
+const preview=f=>{const s=f.items.filter(i=>i.showcase);return (s.length?s:f.items).slice(0,4)};
+function pic(i,face){
+  const m=el("img","p");m.alt=i.name;m.src=store.url(i[face]||i.front||i.back);return m;
+}
+const thumbs=list=>{const t=el("div","thumbs");t.append(...list.map(i=>pic(i)));return t};
+const count=n=>n+(n>1?" pièces":" pièce");
+const askTwice=(label,fn)=>{const b=btn(label,"mini",()=>{if(b.dataset.sure)fn();else{b.dataset.sure=1;b.textContent="Confirmer"}});return b};
+
+function inboxCard(s){
+  const from=social.friends.find(f=>f.id===s.from_user)?.name||"Un ami";
+  const list=s.item_ids.map(id=>items.find(i=>i.id===id)).filter(Boolean).sort(byBody);
+  const d=el("div","box"),acts=el("div","row");
+  const erase=async()=>ok(await sb.from("suggestions").delete().eq("id",s.id));
+  if(list.length)acts.append(btn("Garder dans mes tenues","primary",async()=>{
+    try{await put(uid(),{kind:"outfit",name:("Idée de "+from).slice(0,60),ids:list.map(i=>i.id),t:Date.now()});await erase();await loadSocial();$("fMsg").textContent="Ajoutée à tes tenues."}catch(e){fail(e)}
+  }));
+  acts.append(btn("Ignorer","",async()=>{try{await erase();await loadSocial()}catch(e){fail(e)}}));
+  d.append(el("b","",from+" te propose une tenue"),...(s.note?[el("p","","« "+s.note+" »")]:[]),thumbs(list),acts);
+  return d;
+}
+function friendRow(f){
+  const d=el("div","box"),head=el("div","row between"),acts=el("div","row");
+  head.append(el("b","",f.name),el("small","",count(f.items.length)));
+  acts.append(btn("Voir sa garde-robe","primary",()=>{social.view=f.id;social.pick=new Set();social.cat="Tout";$("fNote").value="";$("pMsg").textContent="";render();window.scrollTo(0,0)}),
+    askTwice("Retirer",async()=>{try{ok(await sb.from("friendships").delete().or("and(a.eq."+me+",b.eq."+f.id+"),and(a.eq."+f.id+",b.eq."+me+")"));await loadSocial()}catch(e){fail(e)}}));
+  d.append(head,...(f.items.length?[thumbs(preview(f))]:[el("p","","Aucune pièce visible pour l'instant.")]),acts);
+  return d;
+}
+function pickPiece(f,i){
+  if(!social.pick.delete(i.id)){
+    if(!LAYERS.includes(i.cat))for(const o of f.items)if(o.cat===i.cat)social.pick.delete(o.id);
+    social.pick.add(i.id);
+  }
+  render();
+}
+function tile(f,i){
+  const d=el("div","item"),p=el("button","pic"),on=social.pick.has(i.id);
+  p.append(pic(i));p.setAttribute("aria-pressed",on);p.setAttribute("aria-label",(on?"Retirer : ":"Choisir : ")+i.name);p.onclick=()=>pickPiece(f,i);
+  const z=btn("⤢","add",()=>{social.zoom=i;social.side=i.front?"front":"back";showZoom()});z.setAttribute("aria-label","Agrandir : "+i.name);
+  if(on)d.classList.add("sel");
+  d.append(z,p,el("b","",i.name),el("small","",[i.brand,i.detail].filter(Boolean).join(" · ")));
+  if(i.showcase)d.append(el("small","flag","★ Vitrine"));
+  if(i.rarity)d.append(badge(i));
+  return d;
+}
+function showZoom(){
+  const i=social.zoom;
+  $("zImg").src=store.url(i[social.side]);$("zImg").alt=i.name;$("zName").textContent=i.name;
+  $("zInfo").textContent=[i.genre?lab(i.cat)+" · "+i.genre:lab(i.cat),i.brand,i.detail,i.rarity].filter(Boolean).join(" · ");
+  $("zFlip").hidden=!(i.front&&i.back);$("zFlip").textContent=social.side==="front"?"Voir le dos":"Voir le devant";
+  if(!$("zoom").open)$("zoom").showModal();
+  if(!urls.has(i[social.side]))loadImages([i[social.side]]).then(()=>{if(social.zoom===i)$("zImg").src=store.url(i[social.side])});
+}
+function renderFriend(f){
+  $("fName").textContent="Chez "+f.name;
+  for(const id of social.pick)if(!f.items.some(i=>i.id===id))social.pick.delete(id);
+  const cats=CATS.filter(c=>f.items.some(i=>i.cat===c));
+  if(!cats.includes(social.cat))social.cat="Tout";
+  $("fCats").replaceChildren(...["Tout",...cats].map(c=>chip(lab(c),c===social.cat,()=>{social.cat=c;render()})));
+  const list=f.items.filter(i=>social.cat==="Tout"||i.cat===social.cat).sort((a,b)=>Number(b.showcase)-Number(a.showcase)||b.t-a.t);
+  $("fGrid").replaceChildren(...list.map(i=>tile(f,i)));
+  if(!f.items.length)$("fGrid").append(el("p","",f.name+" n'a pas encore de pièce visible."));
+  const chosen=[...social.pick].map(id=>f.items.find(i=>i.id===id)).sort(byBody);
+  $("fBar").hidden=!chosen.length;$("fThumbs").replaceChildren(...chosen.map(i=>{const b=btn("","",()=>pickPiece(f,i));b.setAttribute("aria-label","Retirer "+i.name);b.append(pic(i));return b}));
+  $("fSend").textContent="Proposer à "+f.name;
+  /* Les photos manquantes arrivent ensuite */
+  const missing=pathsOf(list).filter(p=>!urls.has(p));
+  if(missing.length)loadImages(missing).then(()=>{if(social.view===f.id&&missing.some(p=>urls.has(p)))render()});
+}
+function renderHome(){
+  $("meName").textContent=social.name;$("myCode").textContent=social.code;
+  $("inbox").replaceChildren(...social.inbox.map(inboxCard));
+  const shown=items.filter(i=>i.showcase&&!i.hidden),mine=el("div","box");
+  mine.append(el("h2","","Ma vitrine"),shown.length?thumbs(shown):el("p","","Ouvre une pièce dans « Vêtements », puis touche « Vitrine »."));
+  $("mine").replaceChildren(mine);
+  $("fList").replaceChildren(el("h2","","Mes amis"),...(social.friends.length?social.friends.map(friendRow):[el("p","","Envoie ton code à un ami, ou entre le sien ci-dessus.")]));
+}
+function socialRender(){
+  $("friends").hidden=tab!=="Amis";
+  if(tab!=="Amis")$("status").hidden=!$("status").textContent;
+  const f=social.friends.find(x=>x.id===social.view),inView=tab==="Amis"&&!!f;
+  document.body.classList.toggle("proposing",inView&&social.pick.size>0);
+  if(tab!=="Amis")return;
+  $("status").hidden=true;
+  $("fHome").hidden=inView;$("fView").hidden=!inView;
+  if(inView)renderFriend(f);else{social.view="";renderHome()}
+  document.body.classList.toggle("proposing",inView&&social.pick.size>0);
+}
+const tabName=t=>t==="Amis"&&social.inbox.length?"Amis ("+social.inbox.length+")":t;
+
+/* ---------- Connexion ---------- */
+function gate(mode){
+  document.body.classList.add("gated");$("gate").hidden=false;
+  const form=mode==="in"||mode==="up";$("gateForm").hidden=$("aSwitch").hidden=!form;
+  signing=mode==="up";$("aName").hidden=!signing;$("aName").required=signing;
+  $("aGo").textContent=signing?"Créer mon compte":"Se connecter";
+  $("aSwitch").textContent=signing?"J'ai déjà un compte":"Créer un compte";
+  $("aPass").autocomplete=signing?"new-password":"current-password";
+  $("gateMsg").textContent={in:"",up:"",wait:"Chargement…",
+    setup:"Il reste à remplir config.js avec l'adresse du projet (url) et la clé « publishable » (key), entre guillemets. Recharge la page ensuite.",
+    secret:"ATTENTION : config.js contient une clé SECRÈTE. Elle donne accès à tout. Remplace-la par la clé « publishable », puis révoque la clé secrète dans Supabase.",
+    address:"L'adresse dans config.js doit ressembler à https://abcdefgh.supabase.co (ce n'est pas celle de la page du tableau de bord).",
+    library:"La bibliothèque Supabase n'a pas pu se charger. Vérifie ta connexion, puis recharge."}[mode];
+}
+async function onSession(session){
+  const id=session?.user?.id||null;
+  if(!id){if(me){location.reload();return}gate("in");return}
+  if(id===me)return;
+  me=id;$("gate").hidden=true;document.body.classList.remove("gated");say("Chargement…");
+  try{await loadMine();await loadSocial()}catch(e){say(explain(e))}
+}
+function startCloud(){
+  cloud=store;document.body.classList.add("cloud");downloads=saveFile;$("export").hidden=false;
+  const url=String(CFG.url||"").trim().replace(/\/+$/,"").replace(/\/(rest|auth)\/v1$/,""),key=String(CFG.key||"").trim();
+  if(!url||!key)return gate("setup");
+  let secret=key.startsWith("sb_secret_");
+  try{secret=secret||JSON.parse(atob(key.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role==="service_role"}catch(e){}
+  if(secret)return gate("secret");
+  if(!/^https?:\/\//.test(url)||/supabase\.com\/dashboard/.test(url))return gate("address");
+  if(!window.supabase)return gate("library");
+  gate("wait");
+  sb=window.supabase.createClient(url,key);
+  sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>onSession(session),0));
+}
+$("aSwitch").onclick=()=>gate(signing?"in":"up");
+$("gateForm").onsubmit=async e=>{
+  e.preventDefault();$("aGo").disabled=true;$("gateMsg").textContent="Un instant…";
+  const email=$("aMail").value.trim(),password=$("aPass").value;
+  try{
+    const data=ok(signing?await sb.auth.signUp({email,password,options:{data:{name:$("aName").value.trim()}}}):await sb.auth.signInWithPassword({email,password}));
+    if(!data.session)$("gateMsg").textContent="Compte créé mais non confirmé. Dans Supabase, désactive « Confirm email », supprime ce compte, puis recrée-le.";
+    else $("gateMsg").textContent="";
+  }catch(x){$("gateMsg").textContent=explain(x)}
+  $("aGo").disabled=false;
+};
+$("logout").onclick=async()=>{
+  try{await caches.delete("afterglow-img")}catch(e){}
+  await sb.auth.signOut();location.reload();
+};
+
+/* ---------- Actions ---------- */
+$("rename").onclick=()=>{$("renameRow").hidden=false;$("newName").value=social.name;$("newName").focus()};
+$("renameOk").onclick=async()=>{
+  const name=$("newName").value.trim().slice(0,30);
+  try{if(name)ok(await sb.from("profiles").update({name}).eq("id",me));$("renameRow").hidden=true;await loadSocial()}catch(e){fail(e)}
+};
+$("addFriend").onclick=async()=>{
+  const friend_code=$("addCode").value.trim();if(!friend_code)return;
+  $("addFriend").disabled=true;
+  try{const name=ok(await sb.rpc("add_friend",{friend_code}));$("addCode").value="";await loadSocial();$("fMsg").textContent=name+" fait maintenant partie de tes amis."}catch(e){fail(e)}
+  $("addFriend").disabled=false;
+};
+$("newCode").onclick=async()=>{try{ok(await sb.rpc("reset_code"));await loadSocial();$("fMsg").textContent="Nouveau code. L'ancien ne marche plus."}catch(e){fail(e)}};
+$("sendCode").onclick=async()=>{
+  const text="Rejoins-moi sur Afterglow : "+location.origin+location.pathname+"\nMon code : "+social.code;
+  try{
+    if(navigator.share)await navigator.share({text});
+    else{await navigator.clipboard.writeText(text);$("fMsg").textContent="Invitation copiée."}
+  }catch(e){if(e.name!=="AbortError")$("fMsg").textContent="Copie ton code à la main : "+social.code}
+};
+$("back").onclick=()=>{social.view="";social.pick=new Set();$("pMsg").textContent="";render()};
+$("fSend").onclick=async()=>{
+  const f=social.friends.find(x=>x.id===social.view);if(!f||!social.pick.size)return;
+  $("fSend").disabled=true;
+  try{
+    ok(await sb.from("suggestions").insert({to_user:f.id,item_ids:[...social.pick],note:$("fNote").value.trim().slice(0,140)}));
+    social.pick=new Set();$("fNote").value="";$("pMsg").textContent="Proposition envoyée à "+f.name+".";render();
+  }catch(e){$("pMsg").textContent=explain(e)}
+  $("fSend").disabled=false;
+};
+$("zFlip").onclick=()=>{social.side=social.side==="front"?"back":"front";showZoom()};
+$("zClose").onclick=()=>$("zoom").close();
+$("zoom").onclick=e=>{if(outside($("zoom"),e))$("zoom").close()};
+$("refresh").onclick=async()=>{$("fMsg").textContent="Actualisation…";try{await loadMine();await loadSocial();$("fMsg").textContent="À jour."}catch(e){fail(e)}};
+$("tabs").addEventListener("click",()=>{if(cloud&&me&&tab==="Amis"&&Date.now()-lastSocial>10000)refresh()});
+document.addEventListener("visibilitychange",()=>{
+  if(cloud&&me&&!document.hidden&&Date.now()-lastLoad>60000)loadMine().then(loadSocial).catch(fail);
+});
+/* Hors de claude.ai, le menu de partage du téléphone est disponible */
+$("shareNative").onclick=async()=>{
+  if(!shared.blob)return;
+  try{await navigator.share({files:[new File([shared.blob],"afterglow-tenue.jpg",{type:"image/jpeg"})]})}
+  catch(e){if(e.name!=="AbortError")$("shareMsg").textContent="Partage impossible ici. Utilise « Enregistrer l'image »."}
+};
+const canSendImage=()=>{try{return !!navigator.canShare?.({files:[new File([""],"a.jpg",{type:"image/jpeg"})]})}catch(e){return false}};
+
+render();
+(async()=>{
+  if(window.AFTERGLOW_CLOUD){startCloud();return}
+  if(window.AFTERGLOW_FILE||!window.claude){
+    downloads=saveFile;$("export").hidden=false;
+    try{await openLocal()}catch(e){local=null;say("Ce navigateur ne permet pas de sauvegarder ici : les pièces disparaîtront à la fermeture.")}
+    return;
+  }
+  let db=null,id=null;
+  try{
+    const [d,a,u,dl]=await Promise.all(["db","assets","user","downloads"].map(n=>window.claude?.use?.(n)));
+    db=d;assets=a;id=u&&await u.id();downloads=dl;
+  }catch(e){}
+  $("export").hidden=!downloads;
+  if(db&&assets&&id){
+    col=db.collection("data/users/"+id);
+    col.onSnapshot(s=>setDocs(s.docs.map(d=>({...d.data(),id:d.id}))),()=>say("Lecture de la garde-robe impossible. Recharge la page."));
+  }else say("La sauvegarde n'est pas disponible ici : les pièces disparaîtront à la fermeture.");
+})();
+</script>
+
+</body>
+</html>
